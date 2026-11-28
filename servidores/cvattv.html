@@ -1,0 +1,2043 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta content="noindex, nofollow, noarchive" name="robots" />
+    <meta name="referrer" content="no-referrer" />
+    <title>CVATTV</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.7.11/shaka-player.compiled.js"></script>
+
+    <style>
+        :root {
+            --accent: #51E0C0;
+            --live-red: #ff1e1e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            overflow: hidden;
+            background: #000;
+            font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #fff;
+            user-select: none;
+        }
+
+        .player-stage {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            background: #000;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+            display: block;
+        }
+
+        video::cue {
+            background: rgba(0, 0, 0, 0.78);
+            color: #fff;
+            font-size: clamp(16px, 2.2vw, 26px);
+        }
+
+        .spinner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 46px;
+            height: 46px;
+            margin: -23px 0 0 -23px;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        .spinner.show {
+            display: block;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .unmute-toast {
+            position: absolute;
+            top: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(12, 16, 22, 0.9);
+            border: 1px solid var(--accent);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            display: none;
+            align-items: center;
+            gap: 8px;
+            z-index: 25;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+        }
+
+        .unmute-toast.show {
+            display: inline-flex;
+        }
+
+        .status-msg {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            background: #000;
+            color: #e2e8f0;
+            font-size: 0.95rem;
+            z-index: 30;
+        }
+
+        .status-msg.hidden {
+            display: none;
+        }
+
+        .controls-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.35) 28%, transparent 65%);
+            opacity: 1;
+            transition: opacity 0.25s ease;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .controls-overlay.autohide {
+            opacity: 0;
+        }
+
+        .bottom-bar {
+            width: 100%;
+            background: rgba(8, 10, 14, 0.82);
+            backdrop-filter: blur(6px);
+            pointer-events: auto;
+            cursor: default;
+        }
+
+        .seek-wrap {
+            position: relative;
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.28);
+            cursor: pointer;
+            transition: height 0.12s ease;
+        }
+
+        .seek-wrap:hover {
+            height: 7px;
+        }
+
+        .seek-buffer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 0%;
+            background: rgba(255, 255, 255, 0.28);
+            pointer-events: none;
+        }
+
+        .seek-played {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 0%;
+            background: var(--accent);
+            pointer-events: none;
+        }
+
+        .controls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 18px 10px;
+            gap: 12px;
+            min-height: 48px;
+        }
+
+        .left-group,
+        .right-group {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .icon-btn {
+            background: transparent;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px;
+            border-radius: 6px;
+            opacity: 0.92;
+            transition: opacity 0.15s, transform 0.15s, color 0.15s;
+            position: relative;
+        }
+
+        .icon-btn:hover {
+            opacity: 1;
+            color: var(--accent);
+        }
+
+        .icon-btn.active {
+            color: var(--accent);
+        }
+
+        .volume-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .volume-slider {
+            width: 0;
+            opacity: 0;
+            accent-color: var(--accent);
+            cursor: pointer;
+            transition: width 0.2s ease, opacity 0.2s ease;
+        }
+
+        .volume-box:hover .volume-slider,
+        .volume-slider:focus {
+            width: 72px;
+            opacity: 1;
+        }
+
+        .live-btn {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            background: var(--live-red);
+            color: #fff;
+            border: 1.5px solid transparent;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            padding: 3px 9px 3px 7px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            line-height: 1;
+            cursor: pointer;
+            transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease;
+        }
+
+        .live-btn.visible {
+            display: inline-flex;
+        }
+
+        .live-btn:hover {
+            transform: scale(1.04);
+            border-color: rgba(255, 255, 255, 0.65);
+        }
+
+        .live-btn.behind {
+            background: rgba(255, 30, 30, 0.35);
+            border-color: var(--live-red);
+            color: #ffd6d6;
+        }
+
+        .live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #fff;
+        }
+
+        .live-btn.behind .live-dot {
+            background: #ff6b6b;
+        }
+
+        .time-readout {
+            font-size: 13px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.9);
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.02em;
+        }
+
+        .settings-popover {
+            position: absolute;
+            right: 18px;
+            bottom: 62px;
+            width: 295px;
+            max-height: 72vh;
+            overflow-y: auto;
+            background: rgba(15, 18, 24, 0.97);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 8px 0;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+            display: none;
+            z-index: 35;
+            cursor: default;
+        }
+
+        .settings-popover.open {
+            display: block;
+        }
+
+        .menu-header {
+            padding: 6px 14px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #94a3b8;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .menu-back-btn {
+            background: transparent;
+            border: none;
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .menu-row {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: #f1f5f9;
+            padding: 10px 14px;
+            font-size: 13.5px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .menu-row:hover {
+            background: rgba(81, 224, 192, 0.14);
+        }
+
+        .menu-row .val {
+            font-size: 12px;
+            color: var(--accent);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .menu-row.selected {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .menu-empty {
+            padding: 10px 14px;
+            font-size: 12.5px;
+            color: #94a3b8;
+        }
+
+        .left-group {
+            min-width: 0;
+        }
+
+        .time-readout {
+            white-space: nowrap;
+        }
+
+        /* Celulares en vertical */
+        @media (max-width: 600px) {
+            .controls-row {
+                padding: 4px 8px calc(6px + env(safe-area-inset-bottom));
+                gap: 4px;
+                min-height: 44px;
+            }
+
+            .left-group,
+            .right-group {
+                gap: 2px;
+            }
+
+            .icon-btn {
+                padding: 9px;
+            }
+
+            .volume-slider {
+                display: none;
+            }
+
+            .time-readout {
+                font-size: 12px;
+                margin-left: 4px;
+            }
+
+            #btnShare,
+            #btnPip {
+                display: none;
+            }
+
+            .settings-popover {
+                left: 8px;
+                right: 8px;
+                bottom: calc(60px + env(safe-area-inset-bottom));
+                width: auto;
+                max-height: 60vh;
+                max-height: 60dvh;
+            }
+
+            .unmute-toast {
+                top: calc(12px + env(safe-area-inset-top));
+            }
+        }
+
+        @media (max-width: 400px) {
+            #btnRewind10 {
+                display: none;
+            }
+        }
+
+        /* Pantallas táctiles: zonas de toque más grandes */
+        @media (pointer: coarse) {
+
+            .seek-wrap,
+            .seek-wrap:hover {
+                height: 7px;
+            }
+
+            .seek-wrap::before {
+                content: "";
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: -16px;
+                bottom: -12px;
+            }
+
+            .menu-row {
+                padding: 14px 16px;
+                font-size: 15px;
+            }
+
+            .menu-back-btn {
+                font-size: 14px;
+                padding: 4px 0;
+            }
+        }
+
+        /* Celulares en horizontal */
+        @media (max-height: 480px) and (orientation: landscape) {
+            .controls-row {
+                min-height: 40px;
+                padding: 2px calc(12px + env(safe-area-inset-left)) 4px calc(12px + env(safe-area-inset-right));
+            }
+
+            .settings-popover {
+                bottom: 46px;
+                max-height: 75vh;
+                max-height: 75dvh;
+                width: 260px;
+            }
+        }
+
+
+        .ext-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 8, 15, 0.88);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 45;
+        }
+
+        .ext-modal-backdrop.show {
+            display: flex;
+        }
+
+        .ext-modal-card {
+            width: 100%;
+            max-width: 470px;
+            background: #172033;
+            border: 1px solid rgba(81, 224, 192, 0.55);
+            border-radius: 14px;
+            padding: 26px 28px 24px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+        }
+
+        .ext-modal-title {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #51E0C0;
+            margin-bottom: 12px;
+        }
+
+        .ext-modal-text {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: #e2e8f0;
+            margin-bottom: 22px;
+        }
+
+        .ext-modal-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn-ext-install {
+            background: #48c9b0;
+            color: #071318;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 18px;
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+
+        .btn-ext-install:hover {
+            background: #51E0C0;
+            transform: translateY(-1px);
+        }
+
+        .btn-ext-retry {
+            background: #27344d;
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 8px;
+            padding: 10px 18px;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .btn-ext-retry:hover {
+            background: #324363;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="status" class="status-msg">Cargando stream...</div>
+
+    <div class="player-stage" id="playerStage">
+        <video id="video" autoplay playsinline></video>
+        <div class="spinner" id="spinner"></div>
+
+        <button class="unmute-toast" id="unmuteToast" type="button">
+            🔊 Tocar para activar sonido
+        </button>
+
+        <div class="settings-popover" id="settingsPopover" role="menu"></div>
+
+        <div class="controls-overlay" id="controlsOverlay">
+            <div class="bottom-bar" id="bottomBar">
+                <div class="seek-wrap" id="seekWrap" title="Buscar">
+                    <div class="seek-buffer" id="seekBuffer"></div>
+                    <div class="seek-played" id="seekPlayed"></div>
+                </div>
+
+                <div class="controls-row">
+                    <div class="left-group">
+                        <button class="icon-btn" id="btnPlayPause" type="button" title="Reproducir / Pausar">
+                            <svg id="iconPlay" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"
+                                style="display:none;">
+                                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                            </svg>
+                            <svg id="iconPause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                            </svg>
+                        </button>
+
+                        <button class="icon-btn" id="btnRewind10" type="button" title="Retroceder 10 segundos">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                                <text x="12" y="15.5" text-anchor="middle" font-size="7.5" font-weight="700"
+                                    fill="currentColor" stroke="none">10</text>
+                            </svg>
+                        </button>
+
+                        <div class="volume-box">
+                            <button class="icon-btn" id="btnMute" type="button" title="Silenciar / Activar sonido">
+                                <svg id="iconVolMuted" width="19" height="19" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                                </svg>
+                                <svg id="iconVolOn" width="19" height="19" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" style="display:none;">
+                                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                                </svg>
+                            </button>
+                            <input class="volume-slider" id="volumeSlider" type="range" min="0" max="1" step="0.05"
+                                value="1" aria-label="Volumen" />
+                        </div>
+
+                        <button class="live-btn" id="liveBtn" type="button" title="Ir al directo actual">
+                            <span class="live-dot"></span>
+                            DIRECTO
+                        </button>
+
+                        <span class="time-readout" id="timeReadout"></span>
+                    </div>
+
+                    <div class="right-group">
+                        <button class="icon-btn" id="btnCC" type="button" title="Subtítulos">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                                <path d="M10.5 9.5a2.5 2.5 0 1 0 0 5"></path>
+                                <path d="M18.5 9.5a2.5 2.5 0 1 0 0 5"></path>
+                            </svg>
+                        </button>
+
+                        <button class="icon-btn" id="btnShare" type="button" title="Copiar enlace">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="18" cy="5" r="3"></circle>
+                                <circle cx="6" cy="12" r="3"></circle>
+                                <circle cx="18" cy="19" r="3"></circle>
+                                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                            </svg>
+                        </button>
+
+                        <button class="icon-btn" id="btnSettings" type="button" title="Configuración">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path
+                                    d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z">
+                                </path>
+                            </svg>
+                        </button>
+
+                        <button class="icon-btn" id="btnPip" type="button" title="Picture-in-Picture">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                                <rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor"></rect>
+                            </svg>
+                        </button>
+
+                        <button class="icon-btn" id="btnFullscreen" type="button" title="Pantalla completa">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                                <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+                                <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+                                <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="ext-modal-backdrop" id="extModal" role="dialog" aria-modal="true" aria-labelledby="extModalTitle">
+        <div class="ext-modal-card">
+            <div class="ext-modal-title" id="extModalTitle">
+                <span>🔧</span>
+                <span>Extensión Requerida</span>
+            </div>
+            <p class="ext-modal-text">
+                Este servidor requiere una extensión de navegador para continuar. Si estás desde una
+                <strong>PC</strong>, instalá o activá la extensión para continuar. Si estás desde un
+                <strong>celular</strong>, probá con otro servidor.
+            </p>
+            <div class="ext-modal-actions">
+                <a class="btn-ext-install" id="btnExtInstall" href="#" target="_blank" rel="noopener noreferrer">
+                    Instalar Extensión
+                </a>
+                <button class="btn-ext-retry" id="btnExtRetry" type="button">
+                    Reintentar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="shaka_player.js"></script>
+    <script>
+
+        const video = document.getElementById("video");
+        const stage = document.getElementById("playerStage");
+        const overlay = document.getElementById("controlsOverlay");
+        const bottomBar = document.getElementById("bottomBar");
+        const popover = document.getElementById("settingsPopover");
+        const spinner = document.getElementById("spinner");
+        const statusEl = document.getElementById("status");
+        const liveBtn = document.getElementById("liveBtn");
+        const unmuteToast = document.getElementById("unmuteToast");
+
+        const GLOBAL_TOKEN_KEY = "mpd_global_tok_data";
+
+        // false = el token se reutiliza solo si su "path" cubre el canal (seguro).
+        // true  = se reutiliza el mismo token en todos los canales (para probar si el servidor lo acepta).
+        const REUTILIZAR_TOKEN_ENTRE_CANALES = true;
+
+        let player = null;
+        let currentBlobUrl = null;
+        let currentMenuView = "main"; // 'main' | 'quality' | 'audio' | 'subtitles'
+        let manualQualityHeight = null; // null = Auto, number = altura fija (ej. 2160, 1080)
+        let hideTimer = null;
+        let idiomaAplicado = false; // el idioma preferido se aplica solo una vez al cargar
+        let qualityCache = []; // lista completa de calidades (las restricciones ocultan el resto en getVariantTracks)
+        let stallTimer = null;
+        let stallStrikes = 0;
+        let detenidoSinExt = false;   // true = se frenó todo porque falta la extensión
+        let esperaExtInterval = null;
+
+        // Shaka soporta DASH (.mpd) y HLS (.m3u8). Se indica el tipo cuando la URL lo permite
+        // y, si no se reconoce, Shaka lo detecta por la cabecera de la respuesta.
+        function detectarMime(url) {
+            const u = (url || "").split("?")[0].toLowerCase();
+            if (u.endsWith(".m3u8") || u.endsWith(".m3u")) return "application/x-mpegurl";
+            if (u.endsWith(".mpd")) return "application/dash+xml";
+            return undefined;
+        }
+
+        function getParamId() {
+            const id = new URLSearchParams(window.location.search).get("id");
+            if (!id) return null;
+
+            try {
+                const decoded = atob(id);
+
+                // Si contiene caracteres no imprimibles, conservar el original
+                if (!/^[\x20-\x7E]+$/.test(decoded)) return id;
+
+                return decoded;
+            } catch {
+                return id;
+            }
+        }
+
+        function setStatus(msg, hide = false) {
+            statusEl.textContent = msg;
+            statusEl.classList.toggle("hidden", hide);
+        }
+
+        function formatHMS(sec) {
+            sec = Math.max(0, Math.floor(sec || 0));
+            const h = Math.floor(sec / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = sec % 60;
+            const mm = String(m).padStart(2, "0");
+            const ss = String(s).padStart(2, "0");
+            return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+        }
+
+        function formatLangName(code, label) {
+            if (label && label.trim()) return label.trim();
+            const c = (code || "").toLowerCase();
+            if (c.startsWith("es") || c.includes("spa") || c.includes("lat")) return "Español";
+            if (c.startsWith("en") || c.includes("eng")) return "Inglés";
+            if (c.startsWith("pt") || c.includes("por")) return "Portugués";
+            if (c.startsWith("fr") || c.includes("fra")) return "Francés";
+            if (c.startsWith("de") || c.includes("deu") || c.includes("ger")) return "Alemán";
+            if (c.startsWith("it") || c.includes("ita")) return "Italiano";
+            return code || "Predeterminado";
+        }
+
+        function formatQualityLabel(height, width) {
+            if (height >= 2160 || (width && width >= 3840)) return `4K (${height || 2160}p)`;
+            if (height >= 1440 || (width && width >= 2560)) return `2K (${height || 1440}p)`;
+            return `${height}p`;
+        }
+
+        function togglePlayPause() {
+            if (!video) return;
+            if (video.paused) {
+                video.play().catch(() => { });
+            } else {
+                video.pause();
+            }
+        }
+
+        function goToLiveEdge() {
+            if (!player || !player.isLive()) return;
+            const range = player.seekRange();
+            video.currentTime = Math.max(range.start, range.end - 1.5);
+            if (video.paused) {
+                video.play().catch(() => { });
+            }
+            updateProgressAndTime();
+        }
+
+        function resetAutohide() {
+            overlay.classList.remove("autohide");
+            clearTimeout(hideTimer);
+            if (!video.paused && !popover.classList.contains("open")) {
+                hideTimer = setTimeout(() => {
+                    overlay.classList.add("autohide");
+                }, 2800);
+            }
+        }
+
+        function syncPlayIcons() {
+            const paused = video.paused;
+            document.getElementById("iconPlay").style.display = paused ? "block" : "none";
+            document.getElementById("iconPause").style.display = paused ? "none" : "block";
+        }
+
+        function syncVolumeIcons() {
+            const muted = video.muted || video.volume === 0;
+            document.getElementById("iconVolMuted").style.display = muted ? "block" : "none";
+            document.getElementById("iconVolOn").style.display = muted ? "none" : "block";
+            document.getElementById("volumeSlider").value = muted ? 0 : video.volume;
+            if (!muted) {
+                unmuteToast.classList.remove("show");
+            }
+        }
+
+        async function intentarAutoplaySinMute() {
+            video.muted = false;
+            if (video.volume === 0) video.volume = 1;
+            syncVolumeIcons();
+            try {
+                await video.play();
+                unmuteToast.classList.remove("show");
+            } catch (_) {
+                video.muted = true;
+                syncVolumeIcons();
+                unmuteToast.classList.add("show");
+                try {
+                    await video.play();
+                } catch (__) { }
+            }
+        }
+
+        function updateProgressAndTime() {
+            if (!player) return;
+            const isLive = player.isLive();
+            const timeReadout = document.getElementById("timeReadout");
+            const seekPlayed = document.getElementById("seekPlayed");
+            const seekBuffer = document.getElementById("seekBuffer");
+
+            if (isLive) {
+                liveBtn.classList.add("visible");
+                const range = player.seekRange();
+                const current = video.currentTime || 0;
+                const behind = Math.max(0, Math.round(range.end - current));
+                const isBehind = behind > 6;
+                liveBtn.classList.toggle("behind", isBehind);
+                timeReadout.textContent = isBehind ? `-${formatHMS(behind)}` : "";
+
+                const span = Math.max(1, range.end - range.start);
+                const pct = Math.min(100, Math.max(0, ((current - range.start) / span) * 100));
+                seekPlayed.style.width = `${pct}%`;
+                seekBuffer.style.width = `${pct}%`;
+            } else {
+                liveBtn.classList.remove("visible");
+                const dur = video.duration || 0;
+                const cur = video.currentTime || 0;
+                timeReadout.textContent = dur > 0 ? `${formatHMS(cur)} / ${formatHMS(dur)}` : "";
+                seekPlayed.style.width = dur > 0 ? `${Math.min(100, (cur / dur) * 100)}%` : "0%";
+                const buf = player.getBufferedInfo();
+                if (buf && buf.total && buf.total.length && dur > 0) {
+                    const endBuf = buf.total[buf.total.length - 1].end;
+                    seekBuffer.style.width = `${Math.min(100, (endBuf / dur) * 100)}%`;
+                }
+            }
+        }
+
+        // ==========================================
+        // AUDIO, CALIDAD Y SUBTÍTULOS (SHAKA PLAYER)
+        // ==========================================
+        function getAudioOptions() {
+            if (!player) return [];
+            const tracks = player.getVariantTracks();
+            const map = new Map();
+
+            tracks.forEach(t => {
+                const lang = t.language || "und";
+                const role = t.roles && t.roles.length ? t.roles[0] : "";
+                const key = `${lang}::${role}`;
+                if (!map.has(key)) {
+                    let display = formatLangName(lang, t.label);
+                    if (role === "dub") display += " (Doblaje)";
+                    else if (role === "alternate") display += " (Alternativo)";
+                    map.set(key, {
+                        key,
+                        lang,
+                        role,
+                        label: display,
+                        active: Boolean(t.active)
+                    });
+                } else if (t.active) {
+                    map.get(key).active = true;
+                }
+            });
+
+            return Array.from(map.values());
+        }
+
+        // Guarda todas las calidades disponibles. Solo se actualiza sin restricción activa,
+        // porque con una calidad fija getVariantTracks() devuelve únicamente esa.
+        function refreshQualityCache() {
+            if (!player || manualQualityHeight !== null) return;
+            const byHeight = new Map();
+            player.getVariantTracks().filter(t => t.height && t.height > 0).forEach(t => {
+                const prev = byHeight.get(t.height);
+                if (!prev || (t.bandwidth || 0) > (prev.bandwidth || 0)) {
+                    byHeight.set(t.height, t);
+                }
+            });
+            const items = Array.from(byHeight.values()).sort((a, b) => b.height - a.height);
+            if (items.length) qualityCache = items;
+        }
+
+        function getQualityOptions() {
+            if (!player) return { items: [], currentHeight: null, currentWidth: null };
+            refreshQualityCache();
+            const active = player.getVariantTracks().find(t => t.active);
+            const items = qualityCache;
+            const currentHeight = manualQualityHeight !== null
+                ? manualQualityHeight
+                : (active && active.height ? active.height : null);
+            const currentWidth = active && active.width ? active.width : null;
+
+            return { items, currentHeight, currentWidth };
+        }
+
+        function getSubtitleOptions() {
+            const shakaTracks = player ? (player.getTextTracks() || []) : [];
+            const visible = player ? player.isTextTrackVisible() : false;
+
+            if (shakaTracks.length > 0) {
+                return {
+                    mode: "shaka",
+                    visible,
+                    tracks: shakaTracks.map((t, idx) => ({
+                        id: String(idx),
+                        lang: t.language || "und",
+                        label: formatLangName(t.language, t.label),
+                        active: visible && Boolean(t.active),
+                        raw: t
+                    }))
+                };
+            }
+
+            const nativeTracks = Array.from(video.textTracks || []);
+            return {
+                mode: "native",
+                visible: nativeTracks.some(t => t.mode === "showing"),
+                tracks: nativeTracks.map((t, idx) => ({
+                    id: String(idx),
+                    lang: t.language || "und",
+                    label: formatLangName(t.language, t.label),
+                    active: t.mode === "showing",
+                    raw: t
+                }))
+            };
+        }
+
+        function renderSettingsPopover() {
+            if (!player) return;
+
+            if (currentMenuView === "quality") {
+                const q = getQualityOptions();
+                const isAuto = manualQualityHeight === null;
+                let html = `<div class="menu-header">
+          <button class="menu-back-btn" type="button" onclick="setMenuView('main')">‹ Calidad</button>
+        </div>`;
+                html += `<button class="menu-row ${isAuto ? "selected" : ""}" type="button" onclick="selectQuality('auto')">
+          <span>Automática</span>
+          <span class="val">${isAuto ? "✓" : ""}</span>
+        </button>`;
+
+                if (!q.items.length) {
+                    html += `<div class="menu-empty">No se detectaron resoluciones múltiples</div>`;
+                } else {
+                    q.items.forEach(item => {
+                        const isSel = !isAuto && manualQualityHeight === item.height;
+                        const kbps = item.bandwidth ? ` · ${Math.round(item.bandwidth / 1000)}k` : "";
+                        html += `<button class="menu-row ${isSel ? "selected" : ""}" type="button" onclick="selectQuality(${item.height})">
+              <span>${formatQualityLabel(item.height, item.width)}${kbps}</span>
+              <span class="val">${isSel ? "✓" : ""}</span>
+            </button>`;
+                    });
+                }
+                popover.innerHTML = html;
+                return;
+            }
+
+            if (currentMenuView === "audio") {
+                const audios = getAudioOptions();
+                let html = `<div class="menu-header">
+          <button class="menu-back-btn" type="button" onclick="setMenuView('main')">‹ Audio</button>
+        </div>`;
+                if (!audios.length) {
+                    html += `<div class="menu-empty">Sin pistas de audio disponibles</div>`;
+                } else {
+                    audios.forEach(a => {
+                        html += `<button class="menu-row ${a.active ? "selected" : ""}" type="button" onclick="selectAudio('${a.key.replace(/'/g, "\\'")}')">
+              <span>${a.label}</span>
+              <span class="val">${a.active ? "✓" : ""}</span>
+            </button>`;
+                    });
+                }
+                popover.innerHTML = html;
+                return;
+            }
+
+            if (currentMenuView === "subtitles") {
+                const subs = getSubtitleOptions();
+                let html = `<div class="menu-header">
+          <button class="menu-back-btn" type="button" onclick="setMenuView('main')">‹ Subtítulos</button>
+        </div>`;
+                html += `<button class="menu-row ${!subs.visible ? "selected" : ""}" type="button" onclick="selectSubtitle('off')">
+          <span>Desactivados</span>
+          <span class="val">${!subs.visible ? "✓" : ""}</span>
+        </button>`;
+
+                if (!subs.tracks.length) {
+                    html += `<div class="menu-empty">Este stream no incluye subtítulos</div>`;
+                } else {
+                    subs.tracks.forEach(t => {
+                        html += `<button class="menu-row ${t.active ? "selected" : ""}" type="button" onclick="selectSubtitle('${t.id}')">
+              <span>${t.label}</span>
+              <span class="val">${t.active ? "✓" : ""}</span>
+            </button>`;
+                    });
+                }
+                popover.innerHTML = html;
+                return;
+            }
+
+            const q = getQualityOptions();
+            const audios = getAudioOptions();
+            const activeAudio = audios.find(a => a.active) || audios[0];
+            const subs = getSubtitleOptions();
+            const activeSub = subs.visible ? subs.tracks.find(t => t.active) : null;
+
+            const qualityText = manualQualityHeight === null
+                ? (q.currentHeight ? `Auto (${formatQualityLabel(q.currentHeight, q.currentWidth)})` : "Auto")
+                : formatQualityLabel(manualQualityHeight, null);
+            const audioText = activeAudio ? activeAudio.label : "Único";
+            const subText = activeSub ? activeSub.label : "No";
+
+            popover.innerHTML = `
+        <div class="menu-header"><span>Configuración</span></div>
+        <button class="menu-row" type="button" onclick="setMenuView('quality')">
+          <span>Calidad</span>
+          <span class="val">${qualityText} ›</span>
+        </button>
+        <button class="menu-row" type="button" onclick="setMenuView('audio')">
+          <span>Audio</span>
+          <span class="val">${audioText} ›</span>
+        </button>
+        <button class="menu-row" type="button" onclick="setMenuView('subtitles')">
+          <span>Subtítulos</span>
+          <span class="val">${subText} ›</span>
+        </button>
+      `;
+        }
+
+        window.setMenuView = function (view) {
+            currentMenuView = view;
+            renderSettingsPopover();
+        };
+
+        // Método estándar de Shaka: se apaga el ABR y se elige la pista exacta.
+        // Se prefiere una pista que conserve el mismo audio, para cambiar solo el video.
+        function elegirPistaPorAltura(targetHeight) {
+            const all = player.getVariantTracks();
+            const active = all.find(t => t.active);
+            let candidates = all.filter(t => t.height === targetHeight);
+            if (active) {
+                const mismoAudio = candidates.filter(t => t.audioId === active.audioId);
+                if (mismoAudio.length) {
+                    candidates = mismoAudio;
+                } else {
+                    const mismoIdioma = candidates.filter(t => t.language === active.language);
+                    if (mismoIdioma.length) candidates = mismoIdioma;
+                }
+            }
+            candidates.sort((a, b) => (b.bandwidth || 0) - (a.bandwidth || 0));
+            return candidates[0] || null;
+        }
+
+        window.selectQuality = function (height) {
+            if (!player) return;
+            if (height === "auto") {
+                manualQualityHeight = null;
+                player.configure({ abr: { enabled: true } });
+            } else {
+                manualQualityHeight = Number(height);
+                player.configure({ abr: { enabled: false } });
+                const chosen = elegirPistaPorAltura(manualQualityHeight);
+                if (chosen) player.selectVariantTrack(chosen, true);
+            }
+            renderSettingsPopover();
+        };
+
+        window.selectAudio = function (groupKey) {
+            if (!player) return;
+            const opt = getAudioOptions().find(o => o.key === groupKey);
+            if (!opt) return;
+
+            player.selectAudioLanguage(opt.lang, opt.role || undefined);
+            if (manualQualityHeight !== null) {
+                player.configure({ abr: { enabled: false } });
+                const match = player.getVariantTracks().find(
+                    t => t.language === opt.lang && t.height === manualQualityHeight
+                );
+                if (match) player.selectVariantTrack(match, true);
+            }
+
+            renderSettingsPopover();
+        };
+
+        window.selectSubtitle = function (idStr) {
+            const subs = getSubtitleOptions();
+            if (idStr === "off") {
+                if (subs.mode === "shaka" && player) {
+                    player.setTextTrackVisibility(false);
+                } else {
+                    Array.from(video.textTracks || []).forEach(t => { t.mode = "disabled"; });
+                }
+                document.getElementById("btnCC").classList.remove("active");
+                renderSettingsPopover();
+                return;
+            }
+
+            const idx = parseInt(idStr, 10);
+            const chosen = subs.tracks[idx];
+            if (!chosen) return;
+
+            if (subs.mode === "shaka" && player) {
+                player.selectTextTrack(chosen.raw);
+                player.setTextTrackVisibility(true);
+            } else {
+                Array.from(video.textTracks || []).forEach((t, i) => {
+                    t.mode = i === idx ? "showing" : "disabled";
+                });
+            }
+            document.getElementById("btnCC").classList.add("active");
+            renderSettingsPopover();
+        };
+
+        function recuperarDeCuelgue() {
+            if (!player || detenidoSinExt) return;
+            stallStrikes++;
+            if (manualQualityHeight !== null && stallStrikes >= 2) {
+                stallStrikes = 0;
+                window.selectQuality("auto");
+                return;
+            }
+            if (player.retryStreaming) player.retryStreaming();
+            stallTimer = setTimeout(recuperarDeCuelgue, 12000);
+        }
+
+        function aplicarIdiomaPreferido() {
+            if (!player || idiomaAplicado) return;
+            const audios = typeof getAudioOptions === "function" ? getAudioOptions() : [];
+            if (!audios.length) return;
+            idiomaAplicado = true;
+            const es = audios.find(a => {
+                const l = (a.lang || "").toLowerCase();
+                const lbl = (a.label || "").toLowerCase();
+                return l.startsWith("es") || l.includes("spa") || lbl.includes("español");
+            });
+            if (es) {
+                const prevAbr = Boolean(player.getConfiguration()?.abr?.enabled);
+                if (prevAbr) {
+                    player.configure({ abr: { enabled: false } });
+                }
+                player.selectAudioLanguage(es.lang, es.role || undefined);
+                if (prevAbr && manualQualityHeight === null) {
+                    setTimeout(() => {
+                        if (player) {
+                            try { player.configure({ abr: { enabled: true } }); } catch (_) { }
+                        }
+                    }, 250);
+                }
+            }
+        }
+
+
+        const EXTENSION_URL = "chrome-extension://opmeopcambhfimffbomjgemehjkbbmji/pages/player.html";
+        const DEFAULT_HEADERS_HASH = "#https://localhost/?headers=eyJPcmlnaW4iOiAiaHR0cHM6Ly9wb3J0YWwuYXBwLmZsb3cuY29tLmFyIiwgIlJlZmVyZXIiOiJodHRwczovL3BvcnRhbC5hcHAuZmxvdy5jb20uYXIifQ==";
+        let extensionIframeAdded = false;
+
+        function checkExtension() {
+            return new Promise((resolve) => {
+                const img = document.createElement("img");
+                img.onload = () => resolve(true);
+                img.onerror = () => resolve(false);
+                img.src = `chrome-extension://opmeopcambhfimffbomjgemehjkbbmji/play-on.png?t=${Date.now()}`;
+            });
+        }
+
+        let extMonitorInterval = null;
+        function iniciarMonitorExtension() {
+            if (extMonitorInterval) clearInterval(extMonitorInterval);
+            extMonitorInterval = setInterval(async () => {
+                const activa = await checkExtension();
+                if (!activa) {
+                    if (!extModal.classList.contains("show")) {
+                        try { video.pause(); } catch (_) { }
+                        mostrarAvisoExtension();
+                    }
+                }
+            }, 3000);
+        }
+
+        async function activarExtensionYRecargar(hashPart = DEFAULT_HEADERS_HASH) {
+            const idActual = getParamId() || "default";
+            const flagKey = `ext_reloaded_${idActual}`;
+
+            // console.log("[EXT] Intentando activar extensión. flagKey:", flagKey, "valor:", sessionStorage.getItem(flagKey));
+
+            if (extensionIframeAdded) {
+                // console.log("[EXT] El iframe ya fue agregado en esta ejecución.");
+                return true;
+            }
+
+            // FIX: el candado vence a los 30 s. Antes quedaba para siempre en la pestaña y,
+            // si las cabeceras de la extensión se perdían, nunca se volvía a activar.
+            const ultimaActivacion = Number(sessionStorage.getItem(flagKey) || 0);
+            if (ultimaActivacion && (Date.now() - ultimaActivacion) < 30000) {
+                console.warn("[EXT] Ya se activó hace menos de 30 s para este canal (evita bucle de recargas).");
+                const instalada = await checkExtension();
+                if (!instalada) {
+                    mostrarAvisoExtension();
+                }
+                return false;
+            }
+
+            const instalada = await checkExtension();
+            if (!instalada) {
+                console.warn("[EXT] Extensión no disponible en el navegador.");
+                mostrarAvisoExtension();
+                return false;
+            }
+
+            sessionStorage.setItem(flagKey, String(Date.now()));
+            extensionIframeAdded = true;
+
+            const iframe = document.createElement("iframe");
+            iframe.src = EXTENSION_URL + hashPart;
+            iframe.allow = "encrypted-media *;";
+            iframe.style.display = "none";
+
+            iframe.onload = () => {
+                // console.log("[EXT] Iframe de extensión cargado. Recargando en 500ms...");
+                setTimeout(() => {
+                    location.reload();
+                }, 500);
+            };
+
+            iframe.onerror = (err) => {
+                console.error("[EXT] Error al cargar el iframe de extensión:", err);
+                mostrarAvisoExtension();
+            };
+
+            document.body.appendChild(iframe);
+            // console.log("[EXT] Iframe inyectado:", iframe.src);
+            // setStatus("Activando extensión de cabeceras...");
+            return true;
+        }
+
+        function extraerBaseConToken(tokenFullUrl) {
+            // Ejemplo:
+            // https://edge-live17-sl.cvattv.com.ar/tok_AAA.BBB.CCC/live/c7eds/Artear4K/.../Artear4K.mpd
+            // -> https://edge-live17-sl.cvattv.com.ar/tok_AAA.BBB.CCC
+            const match = (tokenFullUrl || "").match(/^(https?:\/\/[^/]+\/tok_[^/]+)/i);
+            return match ? match[1] : null;
+        }
+
+        // El token (JWT) trae un campo "path" y "exp": solo sirve para ese canal y hasta esa fecha.
+        function leerClaimsToken(tokenUrl) {
+            try {
+                const m = (tokenUrl || "").match(/\/tok_([^/]+)/i);
+                if (!m) return null;
+                const payload = m[1].split(".")[1];
+                const b64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+                return JSON.parse(atob(b64));
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function construirUrlConTokenGlobal(targetCleanUrl, tokenSourceUrl) {
+            const baseToken = extraerBaseConToken(tokenSourceUrl);
+            if (!baseToken || !targetCleanUrl) return null;
+            try {
+                const parsedTarget = new URL(targetCleanUrl.split("#")[0]);
+                const claims = leerClaimsToken(tokenSourceUrl);
+                if (claims) {
+                    // console.log("[TOKEN] claims:", JSON.stringify(claims));
+                    // Vencido (con 30 s de margen)
+                    if (claims.exp && Number(claims.exp) * 1000 < Date.now() + 30000) return null;
+                    // Atado a otra ruta/canal: no se puede reutilizar (salvo que el interruptor lo permita)
+                    if (!REUTILIZAR_TOKEN_ENTRE_CANALES && claims.path && !parsedTarget.pathname.startsWith(claims.path)) {
+                        // console.log("[TOKEN] El token es de otra ruta (" + claims.path + "), se pide uno nuevo para", parsedTarget.pathname);
+                        return null;
+                    }
+                }
+                return `${baseToken}${parsedTarget.pathname}${parsedTarget.search || ""}`;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        // ==========================================
+        // TOKENS POR CANAL (se guardan en localStorage, duran lo que indique su "exp")
+        // ==========================================
+        const TOKEN_STORE_KEY = "mpd_tokens_v2";
+
+        // Canales cuyos tokens se piden al primer ingreso (antes de que la extensión active las cabeceras).
+        // []  = todos los de ListaMPD.
+        // Para limitar los pedidos, poné solo los que usás, por ejemplo: ["TelefeHD", "Telemundo_HD"]
+        const PRECARGAR_SOLO = [];
+
+        function leerTokensGuardados() {
+            try { return JSON.parse(localStorage.getItem(TOKEN_STORE_KEY) || "{}") || {}; } catch (_) { return {}; }
+        }
+
+        function guardarToken(chId, url) {
+            const t = leerTokensGuardados();
+            t[chId] = { url, savedAt: Date.now() };
+            try { localStorage.setItem(TOKEN_STORE_KEY, JSON.stringify(t)); } catch (_) { }
+        }
+
+        function borrarTokenGuardado(chId) {
+            const t = leerTokensGuardados();
+            delete t[chId];
+            try { localStorage.setItem(TOKEN_STORE_KEY, JSON.stringify(t)); } catch (_) { }
+        }
+
+        function tokenVigente(entry) {
+            if (!entry || !entry.url) return false;
+            const c = leerClaimsToken(entry.url);
+            if (c && c.exp) return Number(c.exp) * 1000 > Date.now() + 60000;
+            return (Date.now() - (entry.savedAt || 0)) < 10 * 60 * 1000;
+        }
+
+        // Pide el token de UN canal. Devuelve { url } si lo logra, { status } si el servidor rechaza, o null si falla la red.
+        async function pedirTokenCanal(cleanUrl) {
+            try {
+                const resp = await fetch(cleanUrl, { redirect: "follow" });
+                try { if (resp.body) resp.body.cancel(); } catch (_) { }
+                if (resp.ok && resp.url && resp.url.includes("/tok_")) return { url: resp.url, status: resp.status };
+                return { status: resp.status, url: null, finalUrl: resp.url };
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // Mientras el navegador todavía NO tiene las cabeceras de la extensión (primer ingreso en la pestaña),
+        // se piden y guardan los tokens de los demás canales. Después ya no se pueden pedir.
+        async function precargarTokens(excluirId, limiteMs = 8000, concurrencia = 16) {
+            try {
+                const base = PRECARGAR_SOLO.length ? PRECARGAR_SOLO : Object.keys(ListaMPD);
+                const ids = base.filter(k => k !== excluirId && ListaMPD[k] && ListaMPD[k].url);
+                const guardados = leerTokensGuardados();
+                const pendientes = ids.filter(k => !tokenVigente(guardados[k]));
+                if (!pendientes.length) return;
+                const t0 = Date.now();
+                let idx = 0, ok = 0, detener = false;
+                const worker = async () => {
+                    while (!detener && idx < pendientes.length && (Date.now() - t0) < limiteMs) {
+                        const k = pendientes[idx++];
+                        const r = await pedirTokenCanal(ListaMPD[k].url.split("#")[0]);
+                        if (r && r.url) { guardarToken(k, r.url); ok++; }
+                        else if (r && r.status === 403) { detener = true; }
+                    }
+                };
+                await Promise.all(Array.from({ length: concurrencia }, worker));
+                // console.log(`[TOKENS] Precargados ${ok} de ${pendientes.length} canales en ${Date.now() - t0} ms`);
+            } catch (e) {
+                console.warn("[TOKENS] Error al precargar:", e);
+            }
+        }
+
+        // ==========================================
+        // CARGA DE MPD CON FETCH PREVIO + CLEARKEY
+        // ==========================================
+        async function init() {
+            const id = getParamId();
+            if (!id) {
+                setStatus("Falta el parámetro ?id= en la URL.");
+                return;
+            }
+
+            const item = ListaMPD[id];
+            if (!item || !item.url) {
+                setStatus(`No se encontró el ID "${id}" en ListaMPD.`);
+                return;
+            }
+
+            detenidoSinExt = false;
+            if (esperaExtInterval) { clearInterval(esperaExtInterval); esperaExtInterval = null; }
+            if (typeof idiomaAplicado !== "undefined") {
+                idiomaAplicado = false;
+            }
+
+            const prevId = sessionStorage.getItem("mpd_active_channel_id");
+            if (prevId && prevId !== id) {
+                sessionStorage.removeItem(`ext_reloaded_${id}`);
+                sessionStorage.removeItem(`mpd_tok_url_${id}`);
+                sessionStorage.removeItem(`decode_reloaded_${id}`);
+            }
+            sessionStorage.setItem("mpd_active_channel_id", id);
+
+            shaka.polyfill.installAll();
+            if (!shaka.Player.isBrowserSupported()) {
+                setStatus("Tu navegador no soporta Shaka Player.");
+                return;
+            }
+
+            if (player) {
+                try { await player.destroy(); } catch (_) { }
+                player = null;
+            }
+
+            try {
+                video.pause();
+                video.removeAttribute("src");
+                video.load();
+            } catch (_) { }
+
+            await new Promise((resolve) => setTimeout(resolve, 150));
+
+            player = new shaka.Player();
+            await player.attach(video);
+
+            await player.configure({
+                preferredAudioLanguage: "es",
+                abr: { enabled: true },
+                restrictions: {
+                    minWidth: 0,
+                    maxWidth: Infinity,
+                    minHeight: 0,
+                    maxHeight: Infinity,
+                    minBandwidth: 0,
+                    maxBandwidth: Infinity
+                }
+            });
+
+            let streamStarted = false;
+            let manejoExtensionActivo = false;
+            // FIX: declarada fuera del try para poder usarla en el listener de errores
+            let usandoTokenCompartido = false;
+            // Sin extensión: se intenta reproducir directo (hay canales que no la necesitan).
+            // Si el servidor deniega el acceso, se frena TODO y recién ahí se muestra el cartel.
+            let sinExtension = false;
+            let denegaciones = 0;
+            const esDenegacion = (d) => Boolean(d && d.category === 1 && Array.isArray(d.data) && [401, 403].includes(Number(d.data[1])));
+            const detenerPorFaltaDeExtension = async () => {
+                if (detenidoSinExt) return;
+                detenidoSinExt = true;
+                console.warn("[SIN-EXT] El canal necesita la extensión: se detienen los reintentos y la búsqueda de tokens.");
+                clearTimeout(stallTimer);
+                try { video.pause(); } catch (_) { }
+                try { if (player) await player.unload(); } catch (_) { }
+                spinner.classList.remove("show");
+                setStatus("", true);
+                mostrarAvisoExtension();
+                iniciarEsperaExtension();
+            };
+
+            const ocultarAvisoSiCargo = () => {
+                streamStarted = true;
+                spinner.classList.remove("show");
+                if (typeof ocultarAvisoExtension === "function") {
+                    ocultarAvisoExtension();
+                }
+                setStatus("", true);
+            };
+
+            const resolverErrorConExtension = async (fallbackMsg = "") => {
+                if (manejoExtensionActivo) return true;
+                try {
+                    const extOk = typeof checkExtension === "function" ? await checkExtension() : false;
+
+                    if (!extOk) {
+                        // Sin extensión no se muestra el cartel por cualquier error: solo cuando el servidor
+                        // deniega el acceso (ver detenerPorFaltaDeExtension).
+                        return false;
+                    }
+
+                    if (!streamStarted && typeof activarExtensionYRecargar === "function") {
+                        const hashIdx = item.url.indexOf("#");
+                        const hashToUse = hashIdx !== -1 ? item.url.slice(hashIdx) : DEFAULT_HEADERS_HASH;
+                        if (await activarExtensionYRecargar(hashToUse)) {
+                            manejoExtensionActivo = true;
+                            // setStatus("Activando extensión de cabeceras...");
+                            return true;
+                        }
+                    }
+                } catch (extErr) {
+                    console.warn("[EXT RESOLVER ERR]:", extErr);
+                }
+
+                return false;
+            };
+
+            video.addEventListener("playing", ocultarAvisoSiCargo);
+            video.addEventListener("loadeddata", ocultarAvisoSiCargo);
+
+            video.addEventListener("error", () => {
+                const mediaErr = video.error;
+                if (!mediaErr) return;
+                // MEDIA_ERR_DECODE === 3
+                if (mediaErr.code === 3) {
+                    const decodeFlagKey = `decode_reloaded_${id}`;
+                    try { video.pause(); } catch (_) { }
+                    try { video.removeAttribute("src"); video.load(); } catch (_) { }
+                    if (!sessionStorage.getItem(decodeFlagKey)) {
+                        sessionStorage.setItem(decodeFlagKey, "1");
+                        location.reload();
+                    } else {
+                        sessionStorage.removeItem(decodeFlagKey);
+                        spinner.classList.remove("show");
+                        setStatus(`Error de decodificación en "${id}". Probá cambiar de canal o recargar.`, false);
+                    }
+                }
+            });
+
+            player.addEventListener("trackschanged", () => {
+                refreshQualityCache();
+                if (popover.classList.contains("open")) renderSettingsPopover();
+            });
+
+            player.addEventListener("variantchanged", () => {
+                if (popover.classList.contains("open")) renderSettingsPopover();
+            });
+
+            player.addEventListener("texttrackvisibility", () => {
+                document.getElementById("btnCC").classList.toggle("active", player.isTextTrackVisible());
+                if (popover.classList.contains("open")) renderSettingsPopover();
+            });
+
+            let error4012Count = 0;
+            let error4012ResetTimer = null;
+
+            player.addEventListener("error", async (e) => {
+                try {
+                    const detail = e && e.detail;
+                    if (!detail) return;
+                    if (detenidoSinExt) return;
+
+                    if (detail.code === 4012) {
+                        error4012Count++;
+                        clearTimeout(error4012ResetTimer);
+                        error4012ResetTimer = setTimeout(() => {
+                            error4012Count = 0;
+                        }, 5000);
+
+                        // Corta el bucle infinito de 4012 si se repite seguido
+                        if (error4012Count <= 2) {
+                            console.warn("[4012] Ajuste de calidad/ABR por restricción de variante.");
+                            try {
+                                await player.configure({ abr: { enabled: true } });
+                            } catch (_) { }
+                        }
+                        return;
+                    }
+
+                    console.error("Shaka error:", detail);
+                    try {
+                        console.error("[SHAKA] code:", detail.code, "| category:", detail.category,
+                            "| severity:", detail.severity, "| data:", JSON.stringify(detail.data));
+                    } catch (_) { }
+
+                    if (detail.code === 4032) {
+                        const decodeFlagKey = `decode_reloaded_${id}`;
+                        try {
+                            video.pause();
+                            video.removeAttribute("src");
+                            video.load();
+                        } catch (_) { }
+
+                        if (!sessionStorage.getItem(decodeFlagKey)) {
+                            sessionStorage.setItem(decodeFlagKey, "1");
+                            console.warn("[DECODE 4032] Limpiando decodificador y recargando canal...");
+                            location.reload();
+                            return;
+                        }
+
+                        sessionStorage.removeItem(decodeFlagKey);
+                        spinner.classList.remove("show");
+                        setStatus(
+                            `Error de decodificación de video/audio (4032) en "${id}". Probá cambiar de canal o recargar.`,
+                            false
+                        );
+                        return;
+                    }
+
+                    if (sinExtension && esDenegacion(detail)) {
+                        denegaciones++;
+                        if (!streamStarted || denegaciones >= 3) {
+                            await detenerPorFaltaDeExtension();
+                        }
+                        return;
+                    }
+
+                    if (detail.category === 1 || detail.severity === 2) {
+                        const resuelto = await resolverErrorConExtension();
+                        if (resuelto) return;
+                    }
+
+                    if (detail.severity === 1 && player && player.retryStreaming) {
+                        player.retryStreaming();
+                    }
+                } catch (listenerErr) {
+                    console.warn("[ERROR LISTENER CATCH]:", listenerErr);
+                }
+            });
+
+            player.addEventListener("buffering", (e) => {
+                clearTimeout(stallTimer);
+                if (detenidoSinExt) return;
+                if (e.buffering) {
+                    spinner.classList.add("show");
+                    stallTimer = setTimeout(recuperarDeCuelgue, 12000);
+                } else {
+                    stallStrikes = 0;
+                    spinner.classList.remove("show");
+                }
+            });
+
+            spinner.classList.add("show");
+
+            const globalTokenKey = GLOBAL_TOKEN_KEY;
+            const storageKey = `mpd_tok_url_${id}`;
+
+            try {
+                const hasKeys = Boolean(item.k1 && item.k2);
+                await player.configure({
+                    drm: {
+                        clearKeys: hasKeys ? { [item.k1.trim()]: item.k2.trim() } : {}
+                    }
+                });
+
+                const cleanUrl = item.url.split("#")[0];
+                const hashIdx = item.url.indexOf("#");
+                const hashToUse = hashIdx !== -1 ? item.url.slice(hashIdx) : DEFAULT_HEADERS_HASH;
+
+                const extDisponible = await checkExtension();
+                sinExtension = !extDisponible;
+                const guardado = leerTokensGuardados()[id];
+                const pendingReloadUrl = sessionStorage.getItem(storageKey);
+
+                let urlFinal = cleanUrl;
+
+                if (sinExtension) {
+                    sessionStorage.removeItem(storageKey);
+                    sessionStorage.removeItem(`mpd_shared_used_${id}`);
+                    // console.log("[SIN-EXT] Extensión no disponible: se intenta reproducir directo, sin pedir tokens ni activar nada.");
+                } else if (pendingReloadUrl) {
+                    sessionStorage.removeItem(storageKey);
+                    urlFinal = pendingReloadUrl;
+                    // Si vino del token guardado, se marca para poder renovarlo si el servidor lo rechaza
+                    usandoTokenCompartido = sessionStorage.getItem(`mpd_shared_used_${id}`) === "1";
+                    sessionStorage.removeItem(`mpd_shared_used_${id}`);
+                    // console.log("[POST-RELOAD] Usando MPD con token obtenido antes del reinicio:", urlFinal);
+                } else if (tokenVigente(guardado)) {
+                    urlFinal = guardado.url;
+                    usandoTokenCompartido = true;
+                    // console.log("[TOKEN-GUARDADO] Usando el token guardado de este canal:", urlFinal);
+                    // console.log("[TOKEN] claims:", JSON.stringify(leerClaimsToken(urlFinal)));
+                    // Se reactivan las cabeceras de la extensión y se recarga con el MISMO token guardado
+                    sessionStorage.setItem(storageKey, urlFinal);
+                    sessionStorage.setItem(`mpd_shared_used_${id}`, "1");
+                    sessionStorage.removeItem(`ext_reloaded_${id}`);
+                    if (typeof activarExtensionYRecargar === "function" && await activarExtensionYRecargar(hashToUse)) {
+                        manejoExtensionActivo = true;
+                        // setStatus("Activando extensión de cabeceras...");
+                        return;
+                    }
+                    sessionStorage.removeItem(storageKey);
+                    sessionStorage.removeItem(`mpd_shared_used_${id}`);
+                } else {
+                    // console.log("[PRE-RELOAD] Haciendo fetch para obtener MPD con token:", cleanUrl);
+                    // setStatus("Guardando tokens de los canales...");
+                    const precarga = precargarTokens(id); // arranca a la vez que el pedido del canal actual
+                    const r = await pedirTokenCanal(cleanUrl);
+                    await precarga;
+                    // console.log("[PRE-RELOAD] status:", r && r.status, "| url:", r && (r.url || r.finalUrl));
+
+                    if (r && r.url) {
+                        guardarToken(id, r.url);
+                        // console.log("[TOKEN] claims:", JSON.stringify(leerClaimsToken(r.url)));
+                        sessionStorage.setItem(storageKey, r.url);
+                        sessionStorage.removeItem(`ext_reloaded_${id}`);
+                        if (typeof activarExtensionYRecargar === "function" && await activarExtensionYRecargar(hashToUse)) {
+                            manejoExtensionActivo = true;
+                            // setStatus("Activando extensión de cabeceras...");
+                            return;
+                        }
+                        sessionStorage.removeItem(storageKey);
+                        urlFinal = r.url;
+                    } else if (r && r.status === 403) {
+                        const resuelto = await resolverErrorConExtension(`Error al cargar "${id}": acceso denegado (403).`);
+                        if (resuelto) return;
+
+                        spinner.classList.remove("show");
+                        setStatus(
+                            `No se pudo obtener el token de "${id}" (403 Token required). Abrí este canal en una pestaña nueva: así se piden y guardan los tokens de todos los canales, y después podés cambiar de ID.`,
+                            false
+                        );
+                        return;
+                    } else {
+                        console.warn("[PRE-RELOAD] No se pudo pedir el token, probando carga directa en Shaka.");
+                    }
+                }
+
+                setStatus("", true);
+                // console.log("[PLAYER] Cargando en Shaka:", urlFinal);
+                try {
+                    await player.load(urlFinal, null, detectarMime(urlFinal));
+                } catch (loadErr) {
+                    try {
+                        console.error("[LOAD ERR] code:", loadErr && loadErr.code,
+                            "| category:", loadErr && loadErr.category,
+                            "| data:", JSON.stringify(loadErr && loadErr.data),
+                            "| msg:", loadErr && loadErr.message,
+                            "| token compartido:", usandoTokenCompartido);
+                    } catch (_) { }
+                    // Si el token guardado ya no sirve (vencido, otra IP, etc.), se descarta y se intenta pedir uno nuevo
+                    if (usandoTokenCompartido) {
+                        console.warn("[TOKEN-GUARDADO FALLBACK] El token guardado fue rechazado, se descarta y se pide uno nuevo:", loadErr);
+                        usandoTokenCompartido = false;
+                        borrarTokenGuardado(id);
+                        const rNuevo = await pedirTokenCanal(cleanUrl);
+                        if (rNuevo && rNuevo.url) {
+                            guardarToken(id, rNuevo.url);
+                            await player.load(rNuevo.url, null, detectarMime(rNuevo.url));
+                        } else {
+                            throw loadErr;
+                        }
+                    } else {
+                        throw loadErr;
+                    }
+                }
+
+                refreshQualityCache();
+                aplicarIdiomaPreferido();
+                spinner.classList.remove("show");
+                updateProgressAndTime();
+                await intentarAutoplaySinMute();
+            } catch (err) {
+                spinner.classList.remove("show");
+                console.error(err);
+
+                if (streamStarted) {
+                    setStatus("", true);
+                    return;
+                }
+
+                if (err && err.code === 1001) {
+                    sessionStorage.removeItem(globalTokenKey);
+                }
+
+                if (sinExtension && esDenegacion(err)) {
+                    await detenerPorFaltaDeExtension();
+                    return;
+                }
+
+                const resuelto = await resolverErrorConExtension(`Error al cargar "${id}": ${err && err.message ? err.message : "Error de carga"}`);
+                if (resuelto) return;
+
+                setStatus(`Error al cargar "${id}": ${err && err.message ? err.message : "Error de carga"}`);
+            }
+        }
+
+        // Los clics dentro del menú no deben subir a stage/document.
+        // Al re-renderizar, el botón pulsado sale del DOM y se interpretaría como clic "fuera".
+        popover.addEventListener("click", (e) => e.stopPropagation());
+
+        stage.addEventListener("click", (e) => {
+            if (bottomBar.contains(e.target) || popover.contains(e.target) || unmuteToast.contains(e.target)) {
+                return;
+            }
+            if (popover.classList.contains("open")) {
+                popover.classList.remove("open");
+                resetAutohide();
+                return;
+            }
+            // En pantallas táctiles, si los controles están ocultos el primer toque solo los muestra
+            if (overlay.classList.contains("autohide") && window.matchMedia("(pointer: coarse)").matches) {
+                resetAutohide();
+                return;
+            }
+            if (video.muted && unmuteToast.classList.contains("show")) {
+                video.muted = false;
+                syncVolumeIcons();
+            }
+            togglePlayPause();
+        });
+
+        unmuteToast.addEventListener("click", (e) => {
+            e.stopPropagation();
+            video.muted = false;
+            if (video.volume === 0) video.volume = 1;
+            syncVolumeIcons();
+            if (video.paused) video.play().catch(() => { });
+        });
+
+        liveBtn.addEventListener("click", goToLiveEdge);
+
+        document.getElementById("btnPlayPause").addEventListener("click", (e) => {
+            e.stopPropagation();
+            togglePlayPause();
+        });
+
+        document.getElementById("btnRewind10").addEventListener("click", (e) => {
+            e.stopPropagation();
+            video.currentTime = Math.max(0, (video.currentTime || 0) - 10);
+            updateProgressAndTime();
+        });
+
+        document.getElementById("btnMute").addEventListener("click", (e) => {
+            e.stopPropagation();
+            video.muted = !video.muted;
+            if (!video.muted && video.volume === 0) video.volume = 1;
+            syncVolumeIcons();
+        });
+
+        document.getElementById("volumeSlider").addEventListener("input", (e) => {
+            e.stopPropagation();
+            const val = parseFloat(e.target.value);
+            video.volume = val;
+            video.muted = val === 0;
+            syncVolumeIcons();
+        });
+
+        document.getElementById("seekWrap").addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (!player) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+            if (player.isLive()) {
+                const range = player.seekRange();
+                video.currentTime = range.start + ratio * (range.end - range.start);
+            } else if (video.duration) {
+                video.currentTime = ratio * video.duration;
+            }
+            updateProgressAndTime();
+        });
+
+        document.getElementById("btnCC").addEventListener("click", (e) => {
+            e.stopPropagation();
+            const subs = getSubtitleOptions();
+            if (!subs.tracks.length) return;
+            if (subs.visible) {
+                window.selectSubtitle("off");
+            } else {
+                window.selectSubtitle(subs.tracks[0].id);
+            }
+        });
+
+        document.getElementById("btnShare").addEventListener("click", async (e) => {
+            e.stopPropagation();
+            try {
+                await navigator.clipboard.writeText(window.location.href);
+            } catch (_) { }
+        });
+
+        document.getElementById("btnSettings").addEventListener("click", (e) => {
+            e.stopPropagation();
+            const isOpen = popover.classList.toggle("open");
+            if (isOpen) {
+                currentMenuView = "main";
+                renderSettingsPopover();
+                overlay.classList.remove("autohide");
+                clearTimeout(hideTimer);
+            } else {
+                resetAutohide();
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!popover.contains(e.target) && !document.getElementById("btnSettings").contains(e.target)) {
+                popover.classList.remove("open");
+                resetAutohide();
+            }
+        });
+
+        document.getElementById("btnPip").addEventListener("click", async (e) => {
+            e.stopPropagation();
+            try {
+                if (document.pictureInPictureElement) {
+                    await document.exitPictureInPicture();
+                } else if (document.pictureInPictureEnabled) {
+                    await video.requestPictureInPicture();
+                }
+            } catch (err) {
+                console.error("PiP error:", err);
+            }
+        });
+
+        document.getElementById("btnFullscreen").addEventListener("click", async (e) => {
+            e.stopPropagation();
+            try {
+                if (!stage.requestFullscreen && video.webkitEnterFullscreen) {
+                    video.webkitEnterFullscreen(); // iPhone: solo permite pantalla completa nativa del video
+                } else if (!document.fullscreenElement) {
+                    await stage.requestFullscreen();
+                    try { await screen.orientation.lock("landscape"); } catch (_) { }
+                } else {
+                    try { screen.orientation.unlock(); } catch (_) { }
+                    await document.exitFullscreen();
+                }
+            } catch (err) {
+                console.error("Fullscreen error:", err);
+            }
+        });
+
+        video.addEventListener("play", () => { syncPlayIcons(); resetAutohide(); });
+        video.addEventListener("pause", () => { syncPlayIcons(); overlay.classList.remove("autohide"); });
+        video.addEventListener("volumechange", syncVolumeIcons);
+        video.addEventListener("timeupdate", updateProgressAndTime);
+        video.addEventListener("waiting", () => spinner.classList.add("show"));
+        video.addEventListener("playing", () => spinner.classList.remove("show"));
+        stage.addEventListener("mousemove", resetAutohide);
+        stage.addEventListener("touchstart", resetAutohide, { passive: true });
+
+        window.addEventListener("beforeunload", () => {
+            if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+        });
+
+        document.addEventListener("DOMContentLoaded", () => {
+            if (!document.pictureInPictureEnabled) {
+                document.getElementById("btnPip").style.display = "none";
+            }
+            syncPlayIcons();
+            syncVolumeIcons();
+            init().catch((err) => console.error("[INIT ERROR]:", err));
+        });
+
+        window.addEventListener("unhandledrejection", (event) => {
+            const reason = event && event.reason;
+            if (reason && reason.code === 4032) {
+                event.preventDefault();
+                console.warn("[4032 UNHANDLED REJECTION CAPTURADA]:", reason);
+                try {
+                    video.pause();
+                    video.removeAttribute("src");
+                    video.load();
+                } catch (_) { }
+            }
+        });
+
+        const EXTENSION_INSTALL_URL = "https://chromewebstore.google.com/detail/videoplayer-mpdm3u8iptvep/opmeopcambhfimffbomjgemehjkbbmji";
+        const extModal = document.getElementById("extModal");
+        const btnExtInstall = document.getElementById("btnExtInstall");
+        const btnExtRetry = document.getElementById("btnExtRetry");
+
+        if (btnExtInstall) {
+            btnExtInstall.href = EXTENSION_INSTALL_URL;
+        }
+
+        function mostrarAvisoExtension() {
+            spinner.classList.remove("show");
+            setStatus("", true);
+            if (extModal) {
+                extModal.classList.add("show");
+            }
+            console.warn("[EXT] Cartel 'Extensión Requerida' mostrado.");
+        }
+
+        // Mientras falte la extensión no se hace nada más; apenas aparece, se recarga y recién ahí se busca el token.
+        function iniciarEsperaExtension() {
+            if (esperaExtInterval) return;
+            esperaExtInterval = setInterval(async () => {
+                if (await checkExtension()) {
+                    clearInterval(esperaExtInterval);
+                    esperaExtInterval = null;
+                    location.reload();
+                }
+            }, 2000);
+        }
+
+        function ocultarAvisoExtension() {
+            if (extModal) {
+                extModal.classList.remove("show");
+            }
+        }
+
+        if (btnExtRetry) {
+            btnExtRetry.addEventListener("click", () => {
+                const idActual = getParamId() || "default";
+                sessionStorage.removeItem(`ext_reloaded_${idActual}`);
+                sessionStorage.removeItem(`mpd_tok_url_${idActual}`);
+                sessionStorage.removeItem(GLOBAL_TOKEN_KEY);
+                ocultarAvisoExtension();
+                setStatus("Reintentando...", false);
+                location.reload();
+            });
+        }
+    </script>
+    <script src="../js/script-config.js"></script>
+</body>
+
+</html>
