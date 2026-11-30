@@ -137,6 +137,9 @@ MisCanales.set(
             // servidorCanalesOnline + "cvatt2_ext.html?get=Q0hfMTNfQ29ycmllbnRlcw==",
 
             // Servidores de Mendoza
+            servidorCanalesOnline + "cvatt_pro.html?get=Q2FuYWxfOV9NZW5kb3ph",
+            servidorCanalesOnline + "cvatt.html?get=Q2FuYWxfOV9NZW5kb3ph",
+            servidorCanalesOnline + "cvatt2_ext.html?get=Q2FuYWxfOV9NZW5kb3ph",
             servidorCanalesOnline + "m3u8.html?stream=El_Nueve_Mendoza",
             servidorCanalesOnline + "extension.html?get=Televidaar",
 
@@ -1572,21 +1575,6 @@ MisCanales.set(
             // servidorCanalesOnline + "m3u8.html?stream=Canal_10_Rio_Negro",
             servidorCanalesOnline + "fetch.html?stream=Canal_10_Rio_Negro",
             // "https://arcast.net/c10rionegro/index.php",
-        ]
-    }
-);
-
-MisCanales.set(
-    "Televida Mendoza",
-    {
-        pais: "Argentina",
-        enlaces: [
-            servidorCanalesOnline + "cvatt_pro.html?get=Q2FuYWxfOV9NZW5kb3ph",
-            servidorCanalesOnline + "cvatt.html?get=Q2FuYWxfOV9NZW5kb3ph",
-            servidorCanalesOnline + "cvatt2_ext.html?get=Q2FuYWxfOV9NZW5kb3ph",
-            // servidorCanalesOnline + "m3u8.html?stream=El_Nueve_Mendoza",
-            // servidorCanalesOnline + "extension.html?get=Televidaar",
-            // "https://rudo.video/live/televidaar?enablejsapi=1",
         ]
     }
 );
@@ -9918,8 +9906,11 @@ const enlacesServidor = {
     [servidorCanalesOnline + "m3u8.html?stream=Canal_7_Neuquen"]: "Canal 7 Neuquén 5",
 
     // Servidores de Mendoza
-    [servidorCanalesOnline + "m3u8.html?stream=El_Nueve_Mendoza"]: "Televida Mendoza 1",
-    [servidorCanalesOnline + "extension.html?get=Televidaar"]: "Televida Mendoza 2",
+    [servidorCanalesOnline + cvattproserver + "Q2FuYWxfOV9NZW5kb3ph"]: "Televida Mendoza 1--",
+    [servidorCanalesOnline + cvattserver + "Q2FuYWxfOV9NZW5kb3ph"]: "Televida Mendoza 1",
+    [servidorCanalesOnline + cvatt2server + "Q2FuYWxfOV9NZW5kb3ph"]: "Televida Mendoza 2",
+    [servidorCanalesOnline + "m3u8.html?stream=El_Nueve_Mendoza"]: "Televida Mendoza 3",
+    // [servidorCanalesOnline + "extension.html?get=Televidaar"]: "Televida Mendoza 3",
 
 
     // Servidores EL TRECE
