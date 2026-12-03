@@ -409,6 +409,7 @@ async function getURLwithToken() {
     // Método 1: chromecast m3u8
     try {
         const url = 'https://chromecast.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd';
+        // const url = 'https://edge-mix01-cen.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd';
         // const url = 'https://chromecast.cvattv.com.ar/live/c7eds/La_Nacion/sa_dash_full_e_7CF9BB041AD89713AD8CF4CF/La_Nacion.m3u8';
         const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
         if (response.redirected) {
@@ -438,6 +439,10 @@ let mt = [
 async function getValidMpd(channelInfo) {
     const channelToLoad = channelInfo || channelList[0];
     let urlWithToken = await getURLwithToken()
+    // let urlWithToken = "https://edge-live03-sl.cvattv.com.ar/tok_eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJleHAiOiIxNzk2NDIzMjIzIiwic2lwIjoiMTgxLjEyMy4xNzMuMjEwIiwicGF0aCI6Ii9saXZlL2M3ZWRzL0Nyb25pY2FUVi9TQV9MaXZlX2Rhc2hfZW5jLyIsInNlc3Npb25fY2RuX2lkIjoiYTg2ODZkNTM5ZmNhZjA5YSIsInNlc3Npb25faWQiOiI1MjQzZDAxOGQ0MWI1ZjllZWU5ODgyYzIzNjg2YzIwYS0xNzk2MjUwNDIzLTg0MyIsImNsaWVudF9pZCI6ImZsb3c6OTk5OTAwMDA2MzIwMzMzLS1mbG93Ojk5OTkwMDAwNjMyMDMzMzpQIiwiZGV2aWNlX2lkIjoiNTI0M2QwMThkNDFiNWY5ZWVlOTg4MmMyMzY4NmMyMGEiLCJtYXhfc2Vzc2lvbnMiOjAsInNlc3Npb25fZHVyYXRpb24iOjAsInVybCI6Imh0dHBzOi8vMTgxLjEyLjM2LjE1MCIsImF1ZCI6IjM2MiIsInNvdXJjZXMiOls4NSwxNDQsMjEwLDg2LDg4XX0=.1mE04UzMhJWnmnyuliGKGQfzyGNjhm4UkHZX1EASlXXCuHFr_xUL7Ar-5vWXdiun-RFZi0xaLmiGVRS2TCvsQg==";
+
+    
+    
     // let url = `${urlWithToken}/live/c${channelToLoad.number || 3}eds/${atob(channelToLoad.getURL)}/sa_dash_full_e_7CF9BB041AD89713AD8CF4CF/${atob(channelToLoad.getURL)}.mpd`;
     let url = `${urlWithToken}/live/c${channelToLoad.number || 3}eds/${atob(channelToLoad.getURL)}/SA_Live_dash_enc/${atob(channelToLoad.getURL)}.mpd`;
 

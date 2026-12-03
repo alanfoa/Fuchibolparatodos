@@ -580,7 +580,8 @@
         var id = getParameterByName('id');
         var config = ConfiguracionCanales[id];
 
-        var PROXY = "https://proxygigared.canalesonline24.workers.dev";
+        // var PROXY = "https://proxygigared.canalesonline24.workers.dev";
+        var PROXY = "https://proxy-ott.gaticaelchini.workers.dev/?url=";
 
         function makeUrl(canal) {
             var direct = "https://" + mt_gigared + ".gigared.com.ar/live/eds/" + canal + "/sa_live_dash/" + canal + ".mpd";
@@ -600,9 +601,9 @@
 
             if (config.url.includes('.mpd') && config.k1 && config.k2) {
                 sources.push({
-                    // file: config.url,
-                    file: makeUrl(id),
-                    // file: "https://slow-coyote-37.canalesonline24.deno.net/?url=" + config.url,
+                    file: config.url,
+                    // file: makeUrl(id),
+                    // file: PROXY + config.url,
                     drm: { "clearkey": { "keyId": config.k1, "key": config.k2 } }
                 });
             }
