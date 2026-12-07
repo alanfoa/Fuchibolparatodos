@@ -3558,6 +3558,7 @@ MisCanales.set(
             // "https://sssshhh.xyz/cvatt.html?get=VE5UX1Nwb3J0c19IRA",
             // "https://a3.115tv.site/cvatt.html?get=VE5UX1Nwb3J0c19IRA",
             // "https://a3.115tv.site/cvatt2_ext.html?get=VE5UX1Nwb3J0c19IRA",
+            servidorCanalesOnline + "m3u8.html?stream=bk_partido",
             servidorCanalesOnline + "ciades.html?id=TNT_SPORTS",
             servidorCanalesOnline + "ciadespro.html?id=TNT_SPORTS",
             servidorCanalesOnline + "zapsterpro.html?id=TNT_SPORTS",

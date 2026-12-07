@@ -408,7 +408,19 @@ async function getURLwithToken() {
 
     // Método 1: chromecast m3u8
     try {
-        const url = 'https://chromecast.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd';
+        // const url = 'https://chromecast.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd';
+
+        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/sa_live_dash/TelefeHD.mpd";
+        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd";
+        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_widevine/TelefeHD.mpd";
+        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/sa_dash_full_e_7CF9BB041AD89713AD8CF4CF/TelefeHD.mpd";
+        const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_LIVE_hls_enc/master.m3u8";
+        
+        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_enc/TelefeHD.mpd"; No anda
+        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_enc_wl/TelefeHD.mpd"; No anda
+        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_enc_2A_wl/TelefeHD.mpd"; No anda
+        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_enc_C/TelefeHD.mpd"; No anda
+
         // const url = 'https://edge-mix01-cen.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd';
         // const url = 'https://chromecast.cvattv.com.ar/live/c7eds/La_Nacion/sa_dash_full_e_7CF9BB041AD89713AD8CF4CF/La_Nacion.m3u8';
         const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
@@ -429,6 +441,62 @@ async function getURLwithToken() {
     return null;
 }
 
+async function getToken2() {
+    const urls = [
+        'https://servidores.exefiguee.workers.dev/https://akplay.pages.dev/dongle/mudi.w3u',
+    ];
+
+    // Captura desde https://... hasta /tok_<token> (sin depender de /live)
+    const FULL_TOK_REGEX = /https?:\/\/[^\s"']+\/tok_[A-Za-z0-9\-_=.]+/g;
+    const BASE_PLUS_TOK_REGEX = /(https?:\/\/.+?\/tok_[A-Za-z0-9\-_=.]+)/;
+
+    for (const PLAYLIST_URL of urls) {
+        try {
+            const response = await fetch(PLAYLIST_URL, {
+                signal: AbortSignal.timeout(8000)
+            });
+
+            if (!response.ok) {
+                console.warn('[getToken2] HTTP status:', response.status, PLAYLIST_URL);
+                continue;
+            }
+
+            let rawText = await response.text();
+
+            // Si viene en Base64 sin espacios ni llaves, intentamos decodificarlo
+            const trimmed = rawText.trim();
+            if (!trimmed.startsWith('{') && !trimmed.startsWith('[') && !trimmed.includes('http')) {
+                try {
+                    rawText = atob(trimmed);
+                } catch (_) { }
+            }
+
+            // 1. Buscar directamente cualquier URL con /tok_ en todo el texto
+            const matches = rawText.match(FULL_TOK_REGEX);
+            if (matches && matches.length > 0) {
+                const m = matches[0].match(BASE_PLUS_TOK_REGEX);
+                const result = m ? m[1] : matches[0];
+                sessionStorage.setItem('token', result);
+                console.info('[getToken2] Token extraído:', result);
+                return result;
+            }
+
+            // 2. Si no apareció URL con /tok_, buscar al menos un JWT (eyJ...) dentro del texto
+            const jwtMatch = rawText.match(/tok_(eyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_=]+)/);
+            if (jwtMatch) {
+                console.warn('[getToken2] Se encontró tok_ sin host:', jwtMatch[0]);
+                return jwtMatch[0];
+            }
+
+            console.warn('[getToken2] No se encontró /tok_ en la respuesta. Inicio:', rawText.slice(0, 200));
+        } catch (error) {
+            console.error('[getToken2] Error de red/CORS/timeout en', PLAYLIST_URL, ':', error);
+        }
+    }
+
+    return null;
+}
+
 // Dominios
 let mt = [
     "chromecast",
@@ -438,13 +506,18 @@ let mt = [
 // // Comprueba dominios y lo asigna
 async function getValidMpd(channelInfo) {
     const channelToLoad = channelInfo || channelList[0];
-    let urlWithToken = await getURLwithToken()
-    // let urlWithToken = "https://edge-live03-sl.cvattv.com.ar/tok_eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJleHAiOiIxNzk2NDIzMjIzIiwic2lwIjoiMTgxLjEyMy4xNzMuMjEwIiwicGF0aCI6Ii9saXZlL2M3ZWRzL0Nyb25pY2FUVi9TQV9MaXZlX2Rhc2hfZW5jLyIsInNlc3Npb25fY2RuX2lkIjoiYTg2ODZkNTM5ZmNhZjA5YSIsInNlc3Npb25faWQiOiI1MjQzZDAxOGQ0MWI1ZjllZWU5ODgyYzIzNjg2YzIwYS0xNzk2MjUwNDIzLTg0MyIsImNsaWVudF9pZCI6ImZsb3c6OTk5OTAwMDA2MzIwMzMzLS1mbG93Ojk5OTkwMDAwNjMyMDMzMzpQIiwiZGV2aWNlX2lkIjoiNTI0M2QwMThkNDFiNWY5ZWVlOTg4MmMyMzY4NmMyMGEiLCJtYXhfc2Vzc2lvbnMiOjAsInNlc3Npb25fZHVyYXRpb24iOjAsInVybCI6Imh0dHBzOi8vMTgxLjEyLjM2LjE1MCIsImF1ZCI6IjM2MiIsInNvdXJjZXMiOls4NSwxNDQsMjEwLDg2LDg4XX0=.1mE04UzMhJWnmnyuliGKGQfzyGNjhm4UkHZX1EASlXXCuHFr_xUL7Ar-5vWXdiun-RFZi0xaLmiGVRS2TCvsQg==";
+    let urlWithToken = await getURLwithToken();
+    if(urlWithToken == null) {
+        // alert("Token 1: "+urlWithToken);
+        urlWithToken = await getToken2();
+        // alert("Token 2: "+urlWithToken);
+    }
 
     
     
-    // let url = `${urlWithToken}/live/c${channelToLoad.number || 3}eds/${atob(channelToLoad.getURL)}/sa_dash_full_e_7CF9BB041AD89713AD8CF4CF/${atob(channelToLoad.getURL)}.mpd`;
     let url = `${urlWithToken}/live/c${channelToLoad.number || 3}eds/${atob(channelToLoad.getURL)}/SA_Live_dash_enc/${atob(channelToLoad.getURL)}.mpd`;
+    // let url = `${urlWithToken}/live/c${channelToLoad.number || 3}eds/${atob(channelToLoad.getURL)}/SA_Live_dash_enc_wl/${atob(channelToLoad.getURL)}.mpd`;
+    // let url = `${urlWithToken}/live/c${channelToLoad.number || 3}eds/${atob(channelToLoad.getURL)}/SA_Live_dash_enc_2A_wl/${atob(channelToLoad.getURL)}.mpd`;
 
     const channel = atob(channelToLoad.getURL);
 
