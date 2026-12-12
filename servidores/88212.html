@@ -53,17 +53,17 @@
         // ── Lista de canales ───────────────────────────────────────────
         const canais = {
             brazzers: {
-                url: "http://88.212.7.11/live/test_brazzers_hd_hevc/playlist.m3u8",
+                url: "http://88.212.7.11/live/test_brazzers_hd_hevc/playlist.m3u8?worldtv6",
                 ck_keyid: "",
                 ck_key: ""
             },
             realitykings: {
-                url: "http://88.212.7.11/live/test_realitykings_sd_hevc/playlist.m3u8",
+                url: "http://88.212.7.11/live/test_realitykings_sd_hevc/playlist.m3u8?worldtv6",
                 ck_keyid: "",
                 ck_key: ""
             },
             dorcel: {
-                url: "http://88.212.7.11/live/test_dorcel_hd_hevc/playlist.m3u8",
+                url: "http://88.212.7.11/live/test_dorcel_hd_hevc/playlist.m3u8?worldtv6",
                 ck_keyid: "",
                 ck_key: ""
             },
@@ -82,7 +82,8 @@
                 '<h2>Canal inválido o no encontrado.</h2>';
         } else {
             // Exponer variables como las espera el bloque de inicialización
-            var url = "https://proxy-ott.gaticaelchini.workers.dev/?url=" + config.url;
+            // var url = "https://proxy-ott.gaticaelchini.workers.dev/?url=" + config.url;
+            var url = "https://proxygenerico.senorzapallo123.workers.dev/?url=" + config.url;
             var ck_keyid = config.ck_keyid;
             var ck_key = config.ck_key;
 

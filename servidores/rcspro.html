@@ -85,7 +85,8 @@
             "Enlace": { url: "https://tvfuego.cdn.rcs.net.ar/HGxWMSZtXcn2A3b9zrDfUL/enlace/output.mpd" },
             "Canal_Rural": { url: "https://ushuaia-vision.cdn.rcs.net.ar/g48EaXkDY2tZP6qmpzKjFQ/rural/output.mpd" },
             "America_TV_Interior": { url: "https://ushuaia-vision.cdn.rcs.net.ar/g48EaXkDY2tZP6qmpzKjFQ/z6dvn63g3s00000002pek8z593pbgi2x/output.mpd" },
-            "El_Trece_Satelital": { url: "https://tvfuego.cdn.rcs.net.ar/HGxWMSZtXcn2A3b9zrDfUL/t0i1o7528g7ef00000006ok69ikbp24i/output.mpd" },
+            // "El_Trece_Satelital": { url: "https://tvfuego.cdn.rcs.net.ar/HGxWMSZtXcn2A3b9zrDfUL/t0i1o7528g7ef00000006ok69ikbp24i/output.mpd" },
+            "El_Trece_Satelital": { url: "https://tvfuego.cdn.rcs.net.ar/HGxWMSZtXcn2A3b9zrDfUL/el13_hls/playlist.m3u8" },
             "El_Nueve_Interior": { url: "https://tvfuego.cdn.rcs.net.ar/HGxWMSZtXcn2A3b9zrDfUL/elnueve/output.mpd" },
             "Telefe_Interior": { url: "https://tvfuego.cdn.rcs.net.ar/HGxWMSZtXcn2A3b9zrDfUL/yb00000004pgcoaan51zn2w74bzgpszr/output.mpd" },
             "CM": { url: "http://181.209.37.74:8001/play/a0e6/index.m3u8?token=miguel2026" },
@@ -139,11 +140,12 @@
             var source = {};
 
             if (config.url.includes('.m3u8')) {
-                source.hls = "https://proxy-ott.gaticaelchini.workers.dev/?url="+ encodeURIComponent(config.url);
-                // source.hls = "https://proxygenerico.canalesonline24.workers.dev/?url="+config.url;
+                // https://proxy-ott.gaticaelchini.workers.dev/?url=
+                // source.hls = "https://proxy-ott.gaticaelchini.workers.dev/?url="+ encodeURIComponent(config.url);
+                source.hls = "https://proxygenerico.senorzapallo123.workers.dev/?url="+config.url;
             } else {
-                source.dash = "https://proxy-ott.gaticaelchini.workers.dev/?url="+ encodeURIComponent(config.url);
-                // source.dash = "https://proxygenerico.canalesonline24.workers.dev/?url="+config.url;
+                // source.dash = "https://proxy-ott.gaticaelchini.workers.dev/?url="+ encodeURIComponent(config.url);
+                source.dash = "https://proxygenerico.senorzapallo123.workers.dev/?url="+config.url;
             }
 
             // ClearKey DRM

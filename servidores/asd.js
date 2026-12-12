@@ -497,6 +497,70 @@ async function getToken2() {
     return null;
 }
 
+
+async function getToken3(perfil = "") {
+    const baseWorker = "https://token.canalesonline24.workers.dev";
+    const urls = perfil
+        ? [
+            `${baseWorker}/?perfil=${encodeURIComponent(perfil)}&raw=1&t=${Date.now()}`,
+            `${baseWorker}/?t=${Date.now()}`
+        ]
+        : [
+            `${baseWorker}/?t=${Date.now()}`
+        ];
+
+    // Captura desde https://... hasta /tok_<token> (sin depender de /live)
+    const FULL_TOK_REGEX = /https?:\/\/[^\s"'<>]+\/tok_[A-Za-z0-9\-_=.]+/g;
+    const BASE_PLUS_TOK_REGEX = /(https?:\/\/.+?\/tok_[A-Za-z0-9\-_=.]+)/;
+
+    for (const WORKER_URL of urls) {
+        try {
+            const response = await fetch(WORKER_URL, {
+                cache: "no-store",
+                signal: AbortSignal.timeout(8000)
+            });
+
+            if (!response.ok) {
+                console.warn('[getToken3] HTTP status:', response.status, WORKER_URL);
+                continue;
+            }
+
+            let rawText = await response.text();
+            const trimmed = rawText.trim();
+
+            // Si viene en Base64 sin espacios ni llaves, intentamos decodificarlo
+            if (trimmed && !trimmed.startsWith('{') && !trimmed.startsWith('[') && !trimmed.includes('http')) {
+                try {
+                    rawText = atob(trimmed);
+                } catch (_) { }
+            }
+
+            // 1. Buscar directamente cualquier URL con /tok_ en todo el texto
+            const matches = rawText.match(FULL_TOK_REGEX);
+            if (matches && matches.length > 0) {
+                const m = matches[0].match(BASE_PLUS_TOK_REGEX);
+                const result = m ? m[1] : matches[0];
+                sessionStorage.setItem('token', result);
+                console.info('[getToken3] Token extraído:', result);
+                return result;
+            }
+
+            // 2. Si no apareció URL con /tok_, buscar al menos un JWT (tok_eyJ...) dentro del texto
+            const jwtMatch = rawText.match(/tok_(eyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_=]+)/);
+            if (jwtMatch) {
+                console.warn('[getToken3] Se encontró tok_ sin host:', jwtMatch[0]);
+                return jwtMatch[0];
+            }
+
+            console.warn('[getToken3] No se encontró /tok_ en la respuesta. Inicio:', rawText.slice(0, 200));
+        } catch (error) {
+            console.error('[getToken3] Error de red/CORS/timeout en', WORKER_URL, ':', error);
+        }
+    }
+
+    return null;
+}
+
 // Dominios
 let mt = [
     "chromecast",
@@ -507,10 +571,14 @@ let mt = [
 async function getValidMpd(channelInfo) {
     const channelToLoad = channelInfo || channelList[0];
     let urlWithToken = await getURLwithToken();
+    // let urlWithToken = null;
     if(urlWithToken == null) {
         // alert("Token 1: "+urlWithToken);
-        urlWithToken = await getToken2();
+        // urlWithToken = await getToken2();
+        // urlWithToken = await getToken2();
         // alert("Token 2: "+urlWithToken);
+        urlWithToken = await getToken3();
+        // alert("Token 3: "+urlWithToken);
     }
 
     
