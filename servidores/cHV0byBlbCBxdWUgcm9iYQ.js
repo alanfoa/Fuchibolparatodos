@@ -575,7 +575,7 @@ async function getValidMpd(channelInfo) {
     if(urlWithToken == null) {
         // alert("Token 1: "+urlWithToken);
         // urlWithToken = await getToken2();
-        urlWithToken = await getToken2();
+        urlWithToken = await getToken3();
         // alert("Token 2: "+urlWithToken);
         // urlWithToken = await getToken3();
         // alert("Token 3: "+urlWithToken);

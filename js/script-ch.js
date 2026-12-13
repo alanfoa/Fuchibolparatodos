@@ -10,6 +10,17 @@ let MisCanales = new Map();
 
 // ---- INICIO: CANALES AUTO-GENERADOS ----
 MisCanales.set(
+    "Rosario Central vs River",
+    {
+        pais: "Argentina",
+        enlaces: [
+            servidorCanalesOnline + "m3u8.html?stream=bk_partido1",
+            servidorCanalesOnline + "m3u8.html?stream=bk_partido2",
+        ]
+    }
+);
+
+MisCanales.set(
     "TELEFE",
     {
         pais: "Argentina",
