@@ -561,6 +561,73 @@ async function getToken3(perfil = "") {
     return null;
 }
 
+async function getToken4() {
+    const urls = [
+        'https://servidores.exefiguee.workers.dev/https://full-online.xyz/cvatt-py.php?get=QW1lcmljYTI0',
+    ];
+
+    // Captura cualquier URL con cvattv.com.ar seguida de /tok_<jwt_o_token>
+    const CVATT_TOK_REGEX = /https?:\/\/[a-zA-Z0-9.-]*cvattv\.com\.ar[^\s"'<>\\]*\/tok_[A-Za-z0-9\-_=.]+/;
+    const FALLBACK_TOK_REGEX = /https?:\/\/[^\s"'<>\\]+\/tok_[A-Za-z0-9\-_=.]+/;
+
+    for (const targetUrl of urls) {
+        try {
+            const response = await fetch(targetUrl, {
+                signal: AbortSignal.timeout(8000)
+            });
+
+            if (!response.ok) {
+                console.warn('[getCvattToken] HTTP status:', response.status, targetUrl);
+                continue;
+            }
+
+            let rawText = await response.text();
+
+            // Si viene en Base64 sin espacios ni llaves/etiquetas, intentamos decodificarlo
+            const trimmed = rawText.trim();
+            if (!trimmed.startsWith('{') && !trimmed.startsWith('[') && !trimmed.startsWith('<') && !trimmed.includes('http')) {
+                try {
+                    rawText = atob(trimmed);
+                } catch (_) { }
+            }
+
+            // Normaliza barras escapadas tipo https:\/\/...\/tok_...
+            const normalizedText = rawText.replace(/\\\//g, '/');
+
+            // 1. Buscar específicamente una URL de cvattv.com.ar con /tok_
+            const cvattMatch = normalizedText.match(CVATT_TOK_REGEX);
+            if (cvattMatch) {
+                const result = cvattMatch[0];
+                sessionStorage.setItem('token', result);
+                console.info('[getCvattToken] Token cvattv extraído:', result);
+                return result;
+            }
+
+            // 2. Respaldo: cualquier URL con /tok_ si cambió el dominio
+            const anyUrlMatch = normalizedText.match(FALLBACK_TOK_REGEX);
+            if (anyUrlMatch) {
+                const result = anyUrlMatch[0];
+                sessionStorage.setItem('token', result);
+                console.warn('[getCvattToken] Se usó respaldo con otro host:', result);
+                return result;
+            }
+
+            // 3. Último respaldo: solo el tok_eyJ... si no viene con host
+            const jwtMatch = normalizedText.match(/tok_(eyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_=]+)/);
+            if (jwtMatch) {
+                console.warn('[getCvattToken] Se encontró tok_ sin host:', jwtMatch[0]);
+                return jwtMatch[0];
+            }
+
+            console.warn('[getCvattToken] No se encontró token de cvattv.com.ar. Inicio:', normalizedText.slice(0, 200));
+        } catch (error) {
+            console.error('[getCvattToken] Error de red/CORS/timeout en', targetUrl, ':', error);
+        }
+    }
+
+    return null;
+}
+
 // Dominios
 let mt = [
     "chromecast",
@@ -572,10 +639,11 @@ async function getValidMpd(channelInfo) {
     const channelToLoad = channelInfo || channelList[0];
     let urlWithToken = await getURLwithToken();
     // let urlWithToken = null;
+    // urlWithToken = await getToken2();
     if(urlWithToken == null) {
         // alert("Token 1: "+urlWithToken);
-        // urlWithToken = await getToken2();
-        urlWithToken = await getToken3();
+        urlWithToken = await getToken2();
+        // urlWithToken = await getToken3();
         // alert("Token 2: "+urlWithToken);
         // urlWithToken = await getToken3();
         // alert("Token 3: "+urlWithToken);
