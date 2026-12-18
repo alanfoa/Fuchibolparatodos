@@ -399,7 +399,7 @@ function getParameterByName(name) {
     return results === null ? "" : decodeURIComponent(results[1].replace(/\+/g, " "));
 }
 
-async function getURLwithToken() {
+async function getToken() {
     // Método principal: chromecast m3u8 redirect
     let token = sessionStorage.getItem('token');
     if (token) return token;
@@ -499,7 +499,7 @@ async function getToken2() {
 
 
 async function getToken3(perfil = "") {
-    const baseWorker = "https://token.canalesonline24.workers.dev";
+    const baseWorker = "https://token.canalesonline24.workers.dev/";
     const urls = perfil
         ? [
             `${baseWorker}/?perfil=${encodeURIComponent(perfil)}&raw=1&t=${Date.now()}`,
@@ -562,66 +562,95 @@ async function getToken3(perfil = "") {
 }
 
 async function getToken4() {
+    const workerUrl = new URL('https://cdn.canalesonline24.workers.dev');
+
+    try {
+        const response = await fetch(workerUrl.toString(), {
+            signal: AbortSignal.timeout(8000),
+            cache: 'no-store'
+        });
+
+        if (!response.ok) {
+            console.warn('[getToken4] HTTP status:', response.status);
+            return null;
+        }
+
+        const token = (await response.text()).trim();
+
+        // Verifica que sea una URL con /tok_ o un tok_... suelto
+        const isValid =
+            /^https?:\/\/\S*\/tok_[A-Za-z0-9\-_=.]+$/.test(token) ||
+            /^tok_[A-Za-z0-9\-_=.]+$/.test(token);
+
+        if (!isValid) {
+            console.warn('[getToken4] Respuesta inesperada:', token.slice(0, 120));
+            return null;
+        }
+
+        sessionStorage.setItem('token', token);
+        return token;
+    } catch (error) {
+        console.error('[getToken4] Error al obtener token:', error);
+        return null;
+    }
+}
+
+
+async function getToken5() {
     const urls = [
-        'https://servidores.exefiguee.workers.dev/https://full-online.xyz/cvatt-py.php?get=QW1lcmljYTI0',
+        'https://servidores.exefiguee.workers.dev/https://telegratuita.st/token.php?get=Rm94X1Nwb3J0c19QcmVtaXVuX0hE',
     ];
 
-    // Captura cualquier URL con cvattv.com.ar seguida de /tok_<jwt_o_token>
-    const CVATT_TOK_REGEX = /https?:\/\/[a-zA-Z0-9.-]*cvattv\.com\.ar[^\s"'<>\\]*\/tok_[A-Za-z0-9\-_=.]+/;
-    const FALLBACK_TOK_REGEX = /https?:\/\/[^\s"'<>\\]+\/tok_[A-Za-z0-9\-_=.]+/;
+    // Captura cdn y token dentro de var selected = { ... }
+    const CDN_REGEX = /\bcdn\s*:\s*["']([^"']+)["']/;
+    const TOKEN_REGEX = /\btoken\s*:\s*["'](tok_[A-Za-z0-9\-_=.]+)["']/;
+    const FALLBACK_TOK_REGEX = /tok_[A-Za-z0-9\-_=.]+/;
 
     for (const targetUrl of urls) {
         try {
             const response = await fetch(targetUrl, {
-                signal: AbortSignal.timeout(8000)
+                signal: AbortSignal.timeout(8000),
             });
 
             if (!response.ok) {
-                console.warn('[getCvattToken] HTTP status:', response.status, targetUrl);
+                console.warn('[getTokenTelegratuita] HTTP status:', response.status, targetUrl);
                 continue;
             }
 
             let rawText = await response.text();
 
-            // Si viene en Base64 sin espacios ni llaves/etiquetas, intentamos decodificarlo
+            // Si viene en Base64 plano, intentamos decodificarlo
             const trimmed = rawText.trim();
-            if (!trimmed.startsWith('{') && !trimmed.startsWith('[') && !trimmed.startsWith('<') && !trimmed.includes('http')) {
+            if (!trimmed.startsWith('{') && !trimmed.startsWith('[') && !trimmed.startsWith('<') && !trimmed.includes('selected')) {
                 try {
                     rawText = atob(trimmed);
                 } catch (_) { }
             }
 
-            // Normaliza barras escapadas tipo https:\/\/...\/tok_...
+            // Normaliza barras escapadas
             const normalizedText = rawText.replace(/\\\//g, '/');
 
-            // 1. Buscar específicamente una URL de cvattv.com.ar con /tok_
-            const cvattMatch = normalizedText.match(CVATT_TOK_REGEX);
-            if (cvattMatch) {
-                const result = cvattMatch[0];
+            const cdnMatch = normalizedText.match(CDN_REGEX);
+            const tokenMatch = normalizedText.match(TOKEN_REGEX) || normalizedText.match(FALLBACK_TOK_REGEX);
+
+            if (tokenMatch) {
+                const token = tokenMatch[1] || tokenMatch[0];
+                const cdn = cdnMatch ? cdnMatch[1] : '';
+
+                // Unión de cdn + token (si necesitás separador, cambiá '' por '/' o ':')
+                const result = cdn ? `https://${cdn}.cvattv.com.ar/${token}` : token;
+
                 sessionStorage.setItem('token', result);
-                console.info('[getCvattToken] Token cvattv extraído:', result);
+                console.info('[getTokenTelegratuita] Token unido:', result);
                 return result;
             }
 
-            // 2. Respaldo: cualquier URL con /tok_ si cambió el dominio
-            const anyUrlMatch = normalizedText.match(FALLBACK_TOK_REGEX);
-            if (anyUrlMatch) {
-                const result = anyUrlMatch[0];
-                sessionStorage.setItem('token', result);
-                console.warn('[getCvattToken] Se usó respaldo con otro host:', result);
-                return result;
-            }
-
-            // 3. Último respaldo: solo el tok_eyJ... si no viene con host
-            const jwtMatch = normalizedText.match(/tok_(eyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_=]+)/);
-            if (jwtMatch) {
-                console.warn('[getCvattToken] Se encontró tok_ sin host:', jwtMatch[0]);
-                return jwtMatch[0];
-            }
-
-            console.warn('[getCvattToken] No se encontró token de cvattv.com.ar. Inicio:', normalizedText.slice(0, 200));
+            console.warn(
+                '[getTokenTelegratuita] No se encontró selected.token. Inicio:',
+                normalizedText.slice(0, 200)
+            );
         } catch (error) {
-            console.error('[getCvattToken] Error de red/CORS/timeout en', targetUrl, ':', error);
+            console.error('[getTokenTelegratuita] Error de red/CORS/timeout en', targetUrl, ':', error);
         }
     }
 
@@ -637,16 +666,14 @@ let mt = [
 // // Comprueba dominios y lo asigna
 async function getValidMpd(channelInfo) {
     const channelToLoad = channelInfo || channelList[0];
-    let urlWithToken = await getURLwithToken();
-    // let urlWithToken = null;
-    // urlWithToken = await getToken2();
-    if(urlWithToken == null) {
-        // alert("Token 1: "+urlWithToken);
-        urlWithToken = await getToken2();
-        // urlWithToken = await getToken3();
-        // alert("Token 2: "+urlWithToken);
-        // urlWithToken = await getToken3();
-        // alert("Token 3: "+urlWithToken);
+
+    let urlWithToken = await getToken();
+    if (
+        urlWithToken == null ||
+        urlWithToken.includes("flow-cdn-gcp.app.flow.com.ar") ||
+        urlWithToken.includes("http.global.dns.qwilted-cds")
+    ) {
+        urlWithToken = await getToken4();
     }
 
     
@@ -670,7 +697,7 @@ async function getValidMpd(channelInfo) {
 
 // async function getValidMpd(channelInfo) {
 //     const channelToLoad = channelInfo || channelList[0];
-//     const urlWithToken = await getURLwithToken();
+//     const urlWithToken = await getToken();
 //     const channelPath = atob(channelToLoad.getURL);
 //     const channelNumber = channelToLoad.number || 3;
 
