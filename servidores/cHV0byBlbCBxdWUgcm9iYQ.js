@@ -408,21 +408,8 @@ async function getToken() {
 
     // Método 1: chromecast m3u8
     try {
-        // const url = 'https://chromecast.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd';
-
-        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/sa_live_dash/TelefeHD.mpd";
-        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd";
-        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_widevine/TelefeHD.mpd";
-        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/sa_dash_full_e_7CF9BB041AD89713AD8CF4CF/TelefeHD.mpd";
         const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_LIVE_hls_enc/master.m3u8";
         
-        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_enc/TelefeHD.mpd"; No anda
-        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_enc_wl/TelefeHD.mpd"; No anda
-        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_enc_2A_wl/TelefeHD.mpd"; No anda
-        // const url = "https://cdn.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_enc_C/TelefeHD.mpd"; No anda
-
-        // const url = 'https://edge-mix01-cen.cvattv.com.ar/live/c6eds/TelefeHD/SA_Live_dash_cenc/TelefeHD.mpd';
-        // const url = 'https://chromecast.cvattv.com.ar/live/c7eds/La_Nacion/sa_dash_full_e_7CF9BB041AD89713AD8CF4CF/La_Nacion.m3u8';
         const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
         if (response.redirected) {
             const match = response.url.match(TOKEN_REGEX);
@@ -562,12 +549,15 @@ async function getToken3(perfil = "") {
 }
 
 async function getToken4() {
-    const workerUrl = new URL('https://cdn.canalesonline24.workers.dev');
+    const workerUrl = 'https://cdn.canalesonline24.workers.dev';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
 
     try {
-        const response = await fetch(workerUrl.toString(), {
-            signal: AbortSignal.timeout(8000),
-            cache: 'no-store'
+        const response = await fetch(workerUrl, {
+            signal: controller.signal,
+            cache: 'no-store',
+            redirect: 'follow'
         });
 
         if (!response.ok) {
@@ -575,23 +565,37 @@ async function getToken4() {
             return null;
         }
 
-        const token = (await response.text()).trim();
+        const raw = (await response.text()).trim();
+        console.log('[getToken4] raw:', raw.slice(0, 120));
 
-        // Verifica que sea una URL con /tok_ o un tok_... suelto
+        // Si el worker devuelve JSON, intenta extraerlo
+        let token = raw;
+        if (raw.startsWith('{')) {
+            try {
+                const parsed = JSON.parse(raw);
+                token = (parsed.token || parsed.url || '').trim();
+            } catch (_) {}
+        }
+
         const isValid =
-            /^https?:\/\/\S*\/tok_[A-Za-z0-9\-_=.]+$/.test(token) ||
-            /^tok_[A-Za-z0-9\-_=.]+$/.test(token);
+            /^https?:\/\/\S*tok_[A-Za-z0-9\-_=.]+/.test(token) ||
+            /^tok_[A-Za-z0-9\-_=.]+/.test(token);
 
         if (!isValid) {
             console.warn('[getToken4] Respuesta inesperada:', token.slice(0, 120));
             return null;
         }
 
-        sessionStorage.setItem('token', token);
+        try {
+            sessionStorage.setItem('token', token);
+        } catch (_) {}
+
         return token;
     } catch (error) {
-        console.error('[getToken4] Error al obtener token:', error);
+        console.error('[getToken4] Error al obtener token:', error?.name, error?.message);
         return null;
+    } finally {
+        clearTimeout(timer);
     }
 }
 
