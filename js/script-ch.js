@@ -4188,6 +4188,7 @@ MisCanales.set(
             // "https://sssshhh.xyz/cvatt.html?get=Rm94X1Nwb3J0c19QcmVtaXVuX0hE",
             // "https://a3.115tv.site/cvatt.html?get=Rm94X1Nwb3J0c19QcmVtaXVuX0hE",
             // "https://a3.115tv.site/cvatt2_ext.html?get=Rm94X1Nwb3J0c19QcmVtaXVuX0hE",
+            // servidorCanalesOnline + "m3u8.html?stream=ESPN_PREMIUM",
             servidorCanalesOnline + "ciades.html?id=ESPNPREMIUM",
             servidorCanalesOnline + "ciadespro.html?id=ESPNPREMIUM",
             servidorCanalesOnline + "zapsterpro.html?id=ESPNPremiumHD",
@@ -9770,7 +9771,7 @@ MisCanales.forEach((canal, nombre, map) => {
         !link.includes("playme.html?get=") &&
         // !link.includes("proxym3u8/?id=") &&
         !link.includes("trimi.html?id=") &&
-        !link.includes("edge.html?get=") &&
+        // !link.includes("edge.html?get=") &&
         !link.includes("cvatt_pro.html?get=") &&
         !link.includes("gigared.html?id=") &&
         !link.includes("gigared_ext.html?id=") &&

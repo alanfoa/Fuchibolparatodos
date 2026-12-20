@@ -433,14 +433,17 @@ async function getToken2() {
         'https://servidores.exefiguee.workers.dev/https://akplay.pages.dev/dongle/mudi.w3u',
     ];
 
-    // Captura desde https://... hasta /tok_<token> (sin depender de /live)
     const FULL_TOK_REGEX = /https?:\/\/[^\s"']+\/tok_[A-Za-z0-9\-_=.]+/g;
     const BASE_PLUS_TOK_REGEX = /(https?:\/\/.+?\/tok_[A-Za-z0-9\-_=.]+)/;
 
     for (const PLAYLIST_URL of urls) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
+
         try {
             const response = await fetch(PLAYLIST_URL, {
-                signal: AbortSignal.timeout(8000)
+                signal: controller.signal,
+                cache: 'no-store'
             });
 
             if (!response.ok) {
@@ -449,35 +452,36 @@ async function getToken2() {
             }
 
             let rawText = await response.text();
-
-            // Si viene en Base64 sin espacios ni llaves, intentamos decodificarlo
             const trimmed = rawText.trim();
+
             if (!trimmed.startsWith('{') && !trimmed.startsWith('[') && !trimmed.includes('http')) {
                 try {
-                    rawText = atob(trimmed);
-                } catch (_) { }
+                    rawText = atob(trimmed.replace(/\s+/g, ''));
+                } catch (_) {}
             }
 
-            // 1. Buscar directamente cualquier URL con /tok_ en todo el texto
             const matches = rawText.match(FULL_TOK_REGEX);
             if (matches && matches.length > 0) {
                 const m = matches[0].match(BASE_PLUS_TOK_REGEX);
                 const result = m ? m[1] : matches[0];
-                sessionStorage.setItem('token', result);
+                try {
+                    sessionStorage.setItem('token', result);
+                } catch (_) {}
                 console.info('[getToken2] Token extraído:', result);
                 return result;
             }
 
-            // 2. Si no apareció URL con /tok_, buscar al menos un JWT (eyJ...) dentro del texto
             const jwtMatch = rawText.match(/tok_(eyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_=]+)/);
             if (jwtMatch) {
                 console.warn('[getToken2] Se encontró tok_ sin host:', jwtMatch[0]);
                 return jwtMatch[0];
             }
 
-            console.warn('[getToken2] No se encontró /tok_ en la respuesta. Inicio:', rawText.slice(0, 200));
+            console.warn('[getToken2] Sin /tok_. Status:', response.status, 'Inicio:', rawText.slice(0, 200));
         } catch (error) {
-            console.error('[getToken2] Error de red/CORS/timeout en', PLAYLIST_URL, ':', error);
+            console.error('[getToken2] Error en', PLAYLIST_URL, error?.name, error?.message);
+        } finally {
+            clearTimeout(timer);
         }
     }
 
@@ -677,7 +681,7 @@ async function getValidMpd(channelInfo) {
         urlWithToken.includes("flow-cdn-gcp.app.flow.com.ar") ||
         urlWithToken.includes("http.global.dns.qwilted-cds")
     ) {
-        urlWithToken = await getToken4();
+        urlWithToken = await getToken2();
     }
 
     
